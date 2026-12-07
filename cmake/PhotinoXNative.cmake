@@ -2,7 +2,7 @@ include(FetchContent)
 
 set(
     PHOTINOX_NATIVE_VERSION
-    "5.5.2"
+    "5.6.0"
     CACHE STRING
     "PhotinoX.Native package version"
 )
