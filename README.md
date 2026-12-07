@@ -163,6 +163,8 @@ const int result = application.GetDispatcher().Invoke([]
 
 Asynchronous native callbacks use explicit execution and release callbacks. If a pending operation is canceled during application shutdown, its state is released without executing the user callback.
 
+Synchronous operations are canceled the same way: `TryInvoke(...)` returns `false` and `Invoke(...)` throws `std::runtime_error` instead of blocking when the application is shutting down.
+
 Exceptions from asynchronous dispatcher operations are forwarded to the dispatcher unhandled-exception handlers without crossing the native ABI boundary.
 
 ### Window
