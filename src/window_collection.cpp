@@ -59,25 +59,25 @@ namespace photinox
 
     std::size_t WindowCollection::Size() const
     {
-        std::lock_guard lock(impl_->windowsMutex);
+        std::scoped_lock lock(impl_->windowsMutex);
         return impl_->windows.size();
     }
 
     bool WindowCollection::Empty() const
     {
-        std::lock_guard lock(impl_->windowsMutex);
+        std::scoped_lock lock(impl_->windowsMutex);
         return impl_->windows.empty();
     }
 
     bool WindowCollection::Contains(const Window& window) const
     {
-        std::lock_guard lock(impl_->windowsMutex);
+        std::scoped_lock lock(impl_->windowsMutex);
         return std::find(impl_->windows.begin(), impl_->windows.end(), &window) != impl_->windows.end();
     }
 
     std::vector<Window*> WindowCollection::Snapshot() const
     {
-        std::lock_guard lock(impl_->windowsMutex);
+        std::scoped_lock lock(impl_->windowsMutex);
         return impl_->windows;
     }
 
@@ -93,7 +93,7 @@ namespace photinox
             return;
 
         {
-            std::lock_guard lock(impl_->windowsMutex);
+            std::scoped_lock lock(impl_->windowsMutex);
 
             for (Window* window : windows)
             {
@@ -122,7 +122,7 @@ namespace photinox
     bool WindowCollection::Remove(Window& window)
     {
         {
-            std::lock_guard lock(impl_->windowsMutex);
+            std::scoped_lock lock(impl_->windowsMutex);
 
             const auto iterator = std::find(impl_->windows.begin(), impl_->windows.end(), &window);
 
@@ -151,7 +151,7 @@ namespace photinox
             return;
 
         {
-            std::lock_guard lock(impl_->windowsMutex);
+            std::scoped_lock lock(impl_->windowsMutex);
 
             for (Window* window : windows)
             {

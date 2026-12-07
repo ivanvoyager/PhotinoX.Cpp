@@ -37,7 +37,7 @@ namespace photinox
         {
             detail::ValidateHandler(handler);
 
-            std::lock_guard lock(mutex_);
+            std::scoped_lock lock(mutex_);
 
             const EventToken token = NextToken();
             auto handle = handlers.append(std::forward<THandler>(handler));
@@ -63,7 +63,7 @@ namespace photinox
             if (!token || token.ownerId_ != ownerId_)
                 return false;
 
-            std::lock_guard lock(mutex_);
+            std::scoped_lock lock(mutex_);
 
             const auto iterator = subscriptions.find(token.value_);
 
