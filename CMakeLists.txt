@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.25)
 
 project(
     PhotinoX.Cpp
-    VERSION 5.5.1
+    VERSION 5.5.2
     LANGUAGES CXX
 )
 
