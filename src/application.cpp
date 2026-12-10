@@ -701,6 +701,17 @@ namespace photinox
                     impl_->mainWindow.store(previousMainWindow, std::memory_order_release);
                     throw;
                 }
+
+                // The main window may be closed while it is being created, for example from a
+                // Created handler. The implicit shutdown then happens before the native loop
+                // exists, so the loop is not started when the shutdown mode says there is nothing
+                // to run; with OnExplicitShutdown the application keeps running without windows.
+                if (mainWindow->IsClosed() && !ShouldStartMainLoop())
+                {
+                    impl_->mainWindow.store(nullptr, std::memory_order_release);
+                    impl_->isRunning.store(false, std::memory_order_release);
+                    return 0;
+                }
             }
 
             auto params = impl_->CreateInitParams(this);
@@ -724,6 +735,21 @@ namespace photinox
             impl_->mainWindow.store(nullptr, std::memory_order_release);
             impl_->isRunning.store(false, std::memory_order_release);
             throw;
+        }
+    }
+
+    bool Application::ShouldStartMainLoop() const noexcept
+    {
+        switch (impl_->shutdownMode)
+        {
+        case ShutdownMode::OnExplicitShutdown:
+            return true;
+
+        case ShutdownMode::OnMainWindowClose:
+            return false;
+
+        default:
+            return !impl_->windows->Empty();
         }
     }
 
@@ -763,6 +789,13 @@ namespace photinox
     void Application::OnWindowClosed(Window& window)
     {
         assert(GetDispatcher().CheckAccess());
+
+        // The snapshot owns an entry only while the native layer has not registered the window:
+        // the native collection callback is delivered only inside a running loop, so windows
+        // created or closed outside it are removed here.
+        if (!window.IsRegisteredNatively())
+            impl_->windows->Remove(window);
+
         assert(!impl_->windows->Contains(window));
 
         Window* mainWindow = impl_->mainWindow.load(std::memory_order_acquire);
@@ -770,6 +803,10 @@ namespace photinox
 
         if (isMainWindow)
             impl_->mainWindow.store(nullptr, std::memory_order_release);
+
+        // Nothing to shut down when the loop never started.
+        if (!IsRunning())
+            return;
 
         if (impl_->shutdownMode == ShutdownMode::OnExplicitShutdown)
             return;

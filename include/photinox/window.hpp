@@ -359,5 +359,7 @@ namespace photinox
 
         void InternalClose();
         void InitializeCore(bool showOnInitialize);
+
+        [[nodiscard]] bool IsRegisteredNatively() const noexcept;
     };
 }

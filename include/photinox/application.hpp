@@ -115,6 +115,8 @@ namespace photinox
 
         void ThrowIfRunning(std::string_view memberName) const;
 
+        [[nodiscard]] bool ShouldStartMainLoop() const noexcept;
+
         void CloseWindows();
         void OnWindowCreated(Window& window, bool registered);
         void OnWindowClosed(Window& window);

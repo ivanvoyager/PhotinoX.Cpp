@@ -389,6 +389,7 @@ namespace photinox
         bool isCreating = false;
         bool isClosed = false;
         bool forceClose = false;
+        bool registeredNatively = false;
         bool initialContentLoadedRaised = false;
 
         // Kept after the native window is gone: WebViewAttachErrorCode() reports it once the native
@@ -647,6 +648,7 @@ namespace photinox
             assert(!impl.nativeInstance);
 
             impl.nativeInstance = instance;
+            impl.registeredNatively = registered;
 
             InvokeEvent(impl.application, [&impl, &window, registered]
             {
@@ -2683,6 +2685,11 @@ namespace photinox
         return impl_->isClosed;
     }
 
+    bool Window::IsRegisteredNatively() const noexcept
+    {
+        return impl_->registeredNatively;
+    }
+
     bool Window::IsVisible() const
     {
         if (!impl_->nativeInstance)
@@ -2766,6 +2773,15 @@ namespace photinox
 
         auto params = impl_->CreateInitParams(this, showOnInitialize);
         void* nativeInstance = impl_->NativeLibrary().WindowCreate(&params);
+
+        // The window may be closed from a Created handler while the native constructor is still
+        // running: the closed notification has already cleared the instance, so the pointer
+        // returned here is dangling and must not be adopted.
+        if (impl_->isClosed)
+        {
+            assert(!impl_->nativeInstance);
+            return;
+        }
 
         assert(impl_->nativeInstance == nativeInstance);
 
