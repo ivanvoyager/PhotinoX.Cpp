@@ -225,6 +225,7 @@ namespace photinox::native
 
             windowGetUserAgent_ = LoadExport<decltype(windowGetUserAgent_)>("Photino_GetUserAgent");
             windowClearBrowserAutoFill_ = LoadExport<decltype(windowClearBrowserAutoFill_)>("Photino_ClearBrowserAutoFill");
+            windowGetWebViewAttachErrorCode_ = LoadExport<decltype(windowGetWebViewAttachErrorCode_)>("Photino_GetWebViewAttachErrorCode");
 
             //dialogs
             windowShowOpenFile_ = LoadExport<decltype(windowShowOpenFile_)>("Photino_ShowOpenFile");
@@ -835,6 +836,11 @@ namespace photinox::native
     void Library::WindowClearBrowserAutoFill(void* instance) const noexcept
     {
         windowClearBrowserAutoFill_(instance);
+    }
+
+    int Library::WindowGetWebViewAttachErrorCode(void* instance) const noexcept
+    {
+        return windowGetWebViewAttachErrorCode_(instance);
     }
 
     // dialogs

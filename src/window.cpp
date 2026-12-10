@@ -338,6 +338,7 @@ namespace photinox
         using NewWindowRequestedHandlerList = eventpp::CallbackList<void(const NewWindowRequestedEventArgs&)>;
         using ContentLoadingHandlerList = eventpp::CallbackList<void(const ContentLoadingEventArgs&)>;
         using ContentLoadedHandlerList = eventpp::CallbackList<void(const ContentLoadedEventArgs&)>;
+        using WebViewAttachFailedHandlerList = eventpp::CallbackList<void(const WebViewAttachFailedEventArgs&)>;
 
         WindowHandlerList creatingHandlers;
         WindowHandlerList createdHandlers;
@@ -359,6 +360,7 @@ namespace photinox
         ContentLoadingHandlerList contentLoadingHandlers;
         ContentLoadedHandlerList contentLoadedHandlers;
         ContentLoadedHandlerList initialContentLoadedHandlers;
+        WebViewAttachFailedHandlerList webViewAttachFailedHandlers;
 
         EventSubscriptionRegistry eventSubscriptions;
 
@@ -382,11 +384,16 @@ namespace photinox
         std::unordered_map<std::uint64_t, ContentLoadingHandlerList::Handle> contentLoadingHandlerSubscriptions;
         std::unordered_map<std::uint64_t, ContentLoadedHandlerList::Handle> contentLoadedHandlerSubscriptions;
         std::unordered_map<std::uint64_t, ContentLoadedHandlerList::Handle> initialContentLoadedHandlerSubscriptions;
+        std::unordered_map<std::uint64_t, WebViewAttachFailedHandlerList::Handle> webViewAttachFailedHandlerSubscriptions;
 
         bool isCreating = false;
         bool isClosed = false;
         bool forceClose = false;
         bool initialContentLoadedRaised = false;
+
+        // Kept after the native window is gone: WebViewAttachErrorCode() reports it once the native
+        // instance can no longer be asked.
+        int webViewAttachErrorCode = 0;
 
         native::WindowInitParams CreateInitParams(Window* window, bool showOnInitialize) noexcept
         {
@@ -418,6 +425,7 @@ namespace photinox
             params.callbacks.newWindowRequestedHandler = NewWindowRequestedCallback;
             params.callbacks.contentLoadingHandler = ContentLoadingCallback;
             params.callbacks.contentLoadedHandler = ContentLoadedCallback;
+            params.callbacks.webViewAttachFailedHandler = WebViewAttachFailedCallback;
 
             params.callbacks.callbackState = window;
 
@@ -999,6 +1007,24 @@ namespace photinox
                 }
 
                 impl.contentLoadedHandlers(args);
+            });
+        }
+
+        static void WebViewAttachFailedCallback(int errorCode, void* state) noexcept
+        {
+            auto& window = *static_cast<Window*>(state);
+            auto& impl = *window.impl_;
+
+            impl.webViewAttachErrorCode = errorCode;
+
+            InvokeEvent(impl.application, [&impl, errorCode]
+            {
+                const WebViewAttachFailedEventArgs args
+                {
+                    .errorCode = errorCode
+                };
+
+                impl.webViewAttachFailedHandlers(args);
             });
         }
 
@@ -2421,6 +2447,17 @@ namespace photinox
         return *this;
     }
 
+    int Window::WebViewAttachErrorCode() const
+    {
+        if (!impl_->nativeInstance)
+            return impl_->webViewAttachErrorCode;
+
+        return GetDispatcher().Invoke([this]
+        {
+            return impl_->NativeLibrary().WindowGetWebViewAttachErrorCode(impl_->nativeInstance);
+        });
+    }
+
     // Native window API
 
     void* Window::WindowHandle() const
@@ -3289,6 +3326,28 @@ namespace photinox
     {
         return impl_->eventSubscriptions.Unsubscribe(impl_->initialContentLoadedHandlers, impl_->initialContentLoadedHandlerSubscriptions, token);
     }
+
+    // WebViewAttachFailed Handlers
+
+    Window& Window::RegisterWebViewAttachFailedHandler(WebViewAttachFailedHandler handler)
+    {
+        impl_->ThrowIfClosed("RegisterWebViewAttachFailedHandler");
+        RegisterEventHandler(impl_->webViewAttachFailedHandlers, std::move(handler));
+        return *this;
+    }
+
+    EventToken Window::SubscribeWebViewAttachFailedHandler(WebViewAttachFailedHandler handler)
+    {
+        impl_->ThrowIfClosed("SubscribeWebViewAttachFailedHandler");
+        return impl_->eventSubscriptions.Subscribe(impl_->webViewAttachFailedHandlers, impl_->webViewAttachFailedHandlerSubscriptions, std::move(handler));
+    }
+
+    bool Window::UnsubscribeWebViewAttachFailedHandler(EventToken token)
+    {
+        return impl_->eventSubscriptions.Unsubscribe(impl_->webViewAttachFailedHandlers, impl_->webViewAttachFailedHandlerSubscriptions, token);
+    }
+
+    // CustomScheme Handlers
 
     Window& Window::RegisterCustomSchemeHandler(std::string_view scheme, CustomSchemeHandler handler)
     {

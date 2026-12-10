@@ -161,6 +161,8 @@ namespace photinox::native
         [[nodiscard]] std::string WindowGetUserAgent(void* instance) const;
         void WindowClearBrowserAutoFill(void* instance) const noexcept;
 
+        [[nodiscard]] int WindowGetWebViewAttachErrorCode(void* instance) const noexcept;
+
         // dialogs
 
         [[nodiscard]] std::vector<std::string> WindowShowOpenFile(
@@ -330,6 +332,7 @@ namespace photinox::native
 
         char* (*windowGetUserAgent_)(void*) = nullptr;
         void (*windowClearBrowserAutoFill_)(void*) = nullptr;
+        int (*windowGetWebViewAttachErrorCode_)(void*) = nullptr;
 
         //dialogs
         char** (*windowShowOpenFile_)(void*, Utf8String, Utf8String, bool, Utf8String*, int, int*) = nullptr;

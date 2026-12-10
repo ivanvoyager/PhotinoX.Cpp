@@ -202,6 +202,8 @@ namespace photinox
 
         Window& SendWebMessage(std::string_view message);
 
+        [[nodiscard]] int WebViewAttachErrorCode() const;
+
         // Native window API
 
         [[nodiscard]] void* WindowHandle() const;
@@ -342,6 +344,10 @@ namespace photinox
         Window& RegisterInitialContentLoadedHandler(ContentLoadedHandler handler);
         [[nodiscard]] EventToken SubscribeInitialContentLoadedHandler(ContentLoadedHandler handler);
         bool UnsubscribeInitialContentLoadedHandler(EventToken token);
+
+        Window& RegisterWebViewAttachFailedHandler(WebViewAttachFailedHandler handler);
+        [[nodiscard]] EventToken SubscribeWebViewAttachFailedHandler(WebViewAttachFailedHandler handler);
+        bool UnsubscribeWebViewAttachFailedHandler(EventToken token);
 
         Window& RegisterCustomSchemeHandler(std::string_view scheme, CustomSchemeHandler handler);
 

@@ -112,6 +112,11 @@ namespace photinox
         std::string uri;
     };
 
+    struct WebViewAttachFailedEventArgs
+    {
+        int errorCode;
+    };
+
     struct CustomSchemeResponse
     {
         std::vector<std::byte> content;
