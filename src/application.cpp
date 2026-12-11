@@ -4,6 +4,7 @@
 #include <photinox/window.hpp>
 #include "native/library.hpp"
 
+#include "apartment.internal.hpp"
 #include "event_subscription.internal.hpp"
 
 #include <eventpp/callbacklist.h>
@@ -16,6 +17,7 @@
 #include <exception>
 #include <stdexcept>
 #include <string>
+#include <thread>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -91,6 +93,8 @@ namespace photinox
 
         std::unique_ptr<Dispatcher> dispatcher;
         std::unique_ptr<WindowCollection> windows;
+
+        std::unique_ptr<internal::ThreadApartment> apartment;
 
         std::string name = "PhotinoX";
         std::string iconPath;
@@ -679,6 +683,14 @@ namespace photinox
             throw std::logic_error(std::string(memberName) + " cannot be used after the application has started.");
     }
 
+    void Application::EnsureApartment()
+    {
+        if (!impl_->apartment)
+            impl_->apartment = std::make_unique<internal::ThreadApartment>(std::this_thread::get_id());
+
+        impl_->apartment->Initialize();
+    }
+
     int Application::Run(Window* mainWindow)
     {
         if (impl_->isRunning.exchange(true, std::memory_order_acq_rel))
@@ -688,6 +700,12 @@ namespace photinox
 
         try
         {
+            // The loop must run on the thread that hosts the windows: the apartment is taken on that
+            // thread and cannot be moved afterwards, so the check comes before the apartment.
+            GetDispatcher().VerifyAccessToCreateWindow();
+
+            EnsureApartment();
+
             if (mainWindow)
             {
                 Window* previousMainWindow = impl_->mainWindow.exchange(mainWindow, std::memory_order_acq_rel);

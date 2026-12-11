@@ -2755,6 +2755,8 @@ namespace photinox
 
         GetDispatcher().VerifyAccessToCreateWindow();
 
+        impl_->application.EnsureApartment();
+
         impl_->isCreating = true;
 
         try

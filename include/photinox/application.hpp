@@ -113,6 +113,9 @@ namespace photinox
 
         [[nodiscard]] native::Library& NativeLibrary() const noexcept;
 
+        // Takes the thread apartment that hosts the windows, once per application.
+        void EnsureApartment();
+
         void ThrowIfRunning(std::string_view memberName) const;
 
         [[nodiscard]] bool ShouldStartMainLoop() const noexcept;
