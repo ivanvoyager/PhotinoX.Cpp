@@ -66,6 +66,9 @@ namespace photinox
         [[nodiscard]] WindowCollection& Windows() noexcept;
         [[nodiscard]] const WindowCollection& Windows() const noexcept;
 
+        // Runs the message loop until shutdown and returns the exit code. The calling thread hosts
+        // the windows: on Windows it must own a single-threaded apartment, the thread is verified
+        // before any window is created, and the apartment is taken for the application lifetime.
         [[nodiscard]] int Run(Window* mainWindow = nullptr);
 
         void Shutdown(int exitCode = 0, bool force = false) const noexcept;
