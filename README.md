@@ -154,6 +154,8 @@ Available operations include:
 - `TryInvoke(...)`
 - result-returning `TryInvoke(...)`
 - `BeginInvoke(...)`
+- `InvokeAsync(...)` and `PostAsync(...)`
+- `Stats()`
 - dispatcher-level unhandled exception events
 
 ```cpp
@@ -165,9 +167,13 @@ const int result = application.GetDispatcher().Invoke([]
 
 Asynchronous native callbacks use explicit execution and release callbacks. If a pending operation is canceled during application shutdown, its state is released without executing the user callback.
 
+`InvokeAsync(...)` and `PostAsync(...)` return `std::future` values: the callback runs on the dispatcher thread, and the future receives its result or exception. Scheduling failures and callbacks dropped during shutdown fault the future instead of leaving it pending. Cancellation is not supported: `std::future` has no cancellation model, and a queued entry cannot be withdrawn from the native dispatch queue.
+
 Synchronous operations are canceled the same way: `TryInvoke(...)` returns `false` and `Invoke(...)` throws `std::runtime_error` instead of blocking when the application is shutting down.
 
 Exceptions from asynchronous dispatcher operations are forwarded to the dispatcher unhandled-exception handlers without crossing the native ABI boundary.
+
+`Stats()` reports dispatcher telemetry. `pendingInvokes` and `pendingPosts` show synchronous calls waiting for the dispatcher thread and asynchronous entries queued or running right now; a value that stays above zero indicates a busy or blocked application thread. `totalInvocations` counts accepted requests since startup. `rejectedInvocations` counts scheduling failures, typically a call made before the application starts or while it is shutting down, and `discardedInvocations` counts accepted requests dropped at shutdown.
 
 ### Window
 
