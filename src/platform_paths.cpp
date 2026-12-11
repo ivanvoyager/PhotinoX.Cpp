@@ -59,7 +59,7 @@ namespace photinox::detail
 #endif
     }
 
-    std::filesystem::path GetExecutableDirectory()
+    std::filesystem::path GetExecutablePath()
     {
 #ifdef _WIN32
         std::wstring path(260, L'\0');
@@ -74,7 +74,7 @@ namespace photinox::detail
             if (length < path.size() - 1)
             {
                 path.resize(length);
-                return std::filesystem::path(path).parent_path();
+                return std::filesystem::path(path);
             }
 
             path.resize(path.size() * 2);
@@ -86,7 +86,7 @@ namespace photinox::detail
         if (length <= 0 || static_cast<std::size_t>(length) == path.size())
             throw std::runtime_error("Failed to get the executable path.");
 
-        return std::filesystem::path(std::string(path.data(), static_cast<std::size_t>(length))).parent_path();
+        return std::filesystem::path(std::string(path.data(), static_cast<std::size_t>(length)));
 #elif defined(__APPLE__)
         std::uint32_t size = 0;
         _NSGetExecutablePath(nullptr, &size);
@@ -97,10 +97,27 @@ namespace photinox::detail
             throw std::runtime_error("Failed to get the executable path.");
 
         path.resize(std::char_traits<char>::length(path.c_str()));
-        return std::filesystem::weakly_canonical(path).parent_path();
+        return std::filesystem::weakly_canonical(path);
 #else
 #error Unsupported platform
 #endif
+    }
+
+    std::filesystem::path GetExecutableDirectory()
+    {
+        return GetExecutablePath().parent_path();
+    }
+
+    std::string GetExecutableName()
+    {
+        try
+        {
+            return GetExecutablePath().stem().string();
+        }
+        catch (const std::exception&)
+        {
+            return "PhotinoX";
+        }
     }
 
     std::filesystem::path PathFromUtf8(std::string_view value)

@@ -6,6 +6,7 @@
 
 #include "apartment.internal.hpp"
 #include "event_subscription.internal.hpp"
+#include "platform_paths.internal.hpp"
 
 #include <eventpp/callbacklist.h>
 
@@ -96,9 +97,11 @@ namespace photinox
 
         std::unique_ptr<internal::ThreadApartment> apartment;
 
-        std::string name = "PhotinoX";
+        // The managed binding defaults both of these to the entry assembly name; the executable
+        // name is the C++ equivalent, so both layers send the same kind of value to native.
+        std::string name = detail::GetExecutableName();
         std::string iconPath;
-        std::string notificationRegistrationId = "PhotinoX";
+        std::string notificationRegistrationId = name;
 
         std::atomic<Window*> mainWindow = nullptr;
 
@@ -873,6 +876,7 @@ namespace photinox
             [this, title = std::string(title), body = std::string(body),
              iconPath = std::string(iconPath), state = std::move(state)]() mutable
             {
+                // Checked before anything is allocated, so a disabled notification costs nothing.
                 if (!impl_->library.ApplicationGetNotificationsEnabled())
                     return 0;
 
