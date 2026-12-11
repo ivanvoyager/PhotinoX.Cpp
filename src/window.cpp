@@ -22,8 +22,10 @@
 #include <ranges>
 #include <stdexcept>
 #include <string>
+#include <system_error>
 #include <unordered_map>
 #include <utility>
+#include <vector>
 
 namespace photinox
 {
@@ -497,67 +499,110 @@ namespace photinox
 
         void ValidateStartupParameters() const
         {
-            if (startString.empty() && startUrl.empty())
+            // Every rule is collected before throwing: the caller gets the whole list instead of
+            // the first problem, the same way the managed binding reports its parameter errors.
+            std::vector<std::string> errors;
+
+            if (TrimAsciiWhitespace(startString).empty() && TrimAsciiWhitespace(startUrl).empty())
             {
-                throw std::invalid_argument("An initial URL or HTML string must be supplied with Load or LoadString.");
+                errors.emplace_back(
+                    "An initial URL or HTML string must be supplied in StartUrl or StartString for the browser control to navigate to.");
             }
 
-            if (!startString.empty() && !startUrl.empty())
-                throw std::invalid_argument("StartString and StartUrl cannot be specified at the same time.");
-
             if (!IsValidWindowState(windowState))
-                throw std::invalid_argument("windowState");
+                errors.emplace_back("Invalid WindowState value: " + std::to_string(static_cast<int>(windowState)) + ".");
+
+            std::error_code iconError;
+            const bool iconExists = std::filesystem::is_regular_file(iconFile, iconError);
+
+            if (!TrimAsciiWhitespace(iconFile).empty() && !iconExists)
+                errors.emplace_back("IconFile: " + iconFile + " cannot be found.");
 
             if (centerOnInitialize && useOsDefaultLocation)
-                throw std::invalid_argument("CenterOnInitialize cannot be used with UseOsDefaultLocation.");
+                errors.emplace_back("CenterOnInitialize cannot be used with UseOsDefaultLocation.");
 
             if (size.width < 0)
-                throw std::invalid_argument("width");
+                errors.emplace_back("Width cannot be negative. Width: " + std::to_string(size.width) + ".");
 
             if (size.height < 0)
-                throw std::invalid_argument("height");
+                errors.emplace_back("Height cannot be negative. Height: " + std::to_string(size.height) + ".");
 
             if (minSize.width < 0)
-                throw std::invalid_argument("minWidth");
+                errors.emplace_back("MinWidth cannot be negative. MinWidth: " + std::to_string(minSize.width) + ".");
 
             if (minSize.height < 0)
-                throw std::invalid_argument("minHeight");
+                errors.emplace_back("MinHeight cannot be negative. MinHeight: " + std::to_string(minSize.height) + ".");
 
             if (maxSize.width < 0)
-                throw std::invalid_argument("maxWidth");
+                errors.emplace_back("MaxWidth cannot be negative. MaxWidth: " + std::to_string(maxSize.width) + ".");
 
             if (maxSize.height < 0)
-                throw std::invalid_argument("maxHeight");
+                errors.emplace_back("MaxHeight cannot be negative. MaxHeight: " + std::to_string(maxSize.height) + ".");
 
             if (minSize.width > maxSize.width)
-                throw std::invalid_argument("minWidth");
+            {
+                errors.emplace_back("MinWidth cannot be greater than MaxWidth. MinWidth: " + std::to_string(minSize.width) +
+                                    ", MaxWidth: " + std::to_string(maxSize.width) + ".");
+            }
 
             if (minSize.height > maxSize.height)
-                throw std::invalid_argument("minHeight");
+            {
+                errors.emplace_back("MinHeight cannot be greater than MaxHeight. MinHeight: " + std::to_string(minSize.height) +
+                                    ", MaxHeight: " + std::to_string(maxSize.height) + ".");
+            }
+            // Platform policy: only Windows rejects these combinations; the Linux and macOS
+            // backends have no such restriction.
 #ifdef _WIN32
             if (chromeless && (useOsDefaultLocation || useOsDefaultSize))
             {
-                throw std::invalid_argument("Chromeless cannot be used with UseOsDefaultLocation or "
-                                            "UseOsDefaultSize on Windows. Size and location must be specified.");
+                errors.emplace_back("Chromeless cannot be used with UseOsDefaultLocation or UseOsDefaultSize on Windows. "
+                                    "Size and location must be specified.");
             }
 
             if (transparent && !chromeless)
-                throw std::invalid_argument("Transparent windows must be chromeless on Windows.");
+                errors.emplace_back("Transparent windows must be chromeless on Windows.");
 #endif
+            // Field sanity, not platform policy: checked on every platform, so a bad value meant
+            // for Linux is caught by a Windows or macOS build as well.
             if (linuxChromelessDragRegionHeight < 0)
-                throw std::invalid_argument("Linux chromeless drag region height cannot be negative.");
+            {
+                errors.emplace_back("DragRegionHeight cannot be negative. DragRegionHeight: " +
+                                    std::to_string(linuxChromelessDragRegionHeight) + ".");
+            }
 
             if (linuxChromelessDragRegionLeftInset < 0)
-                throw std::invalid_argument("Linux chromeless drag region left inset cannot be negative.");
+            {
+                errors.emplace_back("DragRegionLeftInset cannot be negative. DragRegionLeftInset: " +
+                                    std::to_string(linuxChromelessDragRegionLeftInset) + ".");
+            }
 
             if (linuxChromelessDragRegionTopInset < 0)
-                throw std::invalid_argument("Linux chromeless drag region top inset cannot be negative.");
+            {
+                errors.emplace_back("DragRegionTopInset cannot be negative. DragRegionTopInset: " +
+                                    std::to_string(linuxChromelessDragRegionTopInset) + ".");
+            }
 
             if (linuxChromelessDragRegionRightInset < 0)
-                throw std::invalid_argument("Linux chromeless drag region right inset cannot be negative.");
+            {
+                errors.emplace_back("DragRegionRightInset cannot be negative. DragRegionRightInset: " +
+                                    std::to_string(linuxChromelessDragRegionRightInset) + ".");
+            }
 
             if (linuxChromelessResizeBorderThickness < 0)
-                throw std::invalid_argument("Linux chromeless resize border thickness cannot be negative.");
+            {
+                errors.emplace_back("ResizeBorderThickness cannot be negative. ResizeBorderThickness: " +
+                                    std::to_string(linuxChromelessResizeBorderThickness) + ".");
+            }
+
+            if (errors.empty())
+                return;
+
+            std::string message = "The window startup parameters are invalid:";
+
+            for (const auto& error : errors)
+                message += "\n- " + error;
+
+            throw std::invalid_argument(message);
         }
 
         void ThrowIfClosed(std::string_view memberName) const
