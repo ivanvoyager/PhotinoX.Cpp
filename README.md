@@ -139,6 +139,8 @@ int main()
 
 Only one `Application` instance may exist at a time because PhotinoX.Native provides a process-wide application runtime that owns the native message loop, dispatcher, and platform application state.
 
+On Windows, the application thread must provide a single-threaded apartment: windows, WebView2, and the file dialogs all require it. `Application` takes the apartment once and holds it for its own lifetime, so the thread that starts the application also owns every window it creates. `Run(...)` and the first `Window::Show()`/`Initialize()` throw `std::logic_error` when the calling thread is already initialized as MTA; `Run(...)` additionally throws `std::runtime_error` when it is called from a thread other than the dispatcher thread. `Application` must be destroyed on the thread that ran it.
+
 ### Dispatcher
 
 `Dispatcher` centralizes access to the native application thread.
@@ -512,6 +514,7 @@ The native runtime is resolved from the PhotinoX.Native package and copied next 
 
 - Visual Studio 2022 or later with C++ desktop tools
 - Microsoft Edge WebView2 Runtime
+- a window and message-loop thread that is not initialized as MTA (the library takes the apartment itself, so no `CoInitializeEx` call is required)
 
 ### Linux
 
