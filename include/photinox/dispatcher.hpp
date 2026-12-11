@@ -4,7 +4,10 @@
 #include <photinox/event_token.hpp>
 
 #include <concepts>
+#include <cstdint>
+#include <exception>
 #include <functional>
+#include <future>
 #include <memory>
 #include <optional>
 #include <stdexcept>
@@ -91,6 +94,56 @@ namespace photinox
         }
         [[nodiscard]] bool BeginInvoke(DispatcherCallback callback) const;
 
+        // Schedules the callback and returns a future that completes when it has run. A scheduling
+        // failure or a callback dropped by shutdown faults the future instead of throwing.
+        [[nodiscard]] std::future<void> PostAsync(DispatcherCallback callback) const;
+
+        template<typename TCallback>
+        requires std::invocable<TCallback&> &&
+                 (!std::is_void_v<std::invoke_result_t<TCallback&>>) &&
+                 (!std::is_reference_v<std::invoke_result_t<TCallback&>>)
+        [[nodiscard]] std::future<std::invoke_result_t<TCallback&>> InvokeAsync(TCallback callback) const
+        {
+            using TResult = std::invoke_result_t<TCallback&>;
+
+            auto completion = std::make_shared<std::promise<TResult>>();
+            std::future<TResult> future = completion->get_future();
+
+            (void)ScheduleAsync([callback = std::move(callback), completion]
+                                {
+                                    try
+                                    {
+                                        completion->set_value(std::invoke(callback));
+                                    }
+                                    catch (...)
+                                    {
+                                        completion->set_exception(std::current_exception());
+                                    }
+                                },
+                                [completion](std::exception_ptr exception)
+                                {
+                                    completion->set_exception(std::move(exception));
+                                });
+
+            return future;
+        }
+
+        struct Statistics final
+        {
+            // Synchronous invocations waiting for the dispatcher thread right now.
+            std::uint64_t pendingInvokes = 0;
+            // Asynchronous invocations queued or running right now.
+            std::uint64_t pendingPosts = 0;
+            // Invocations the dispatcher accepted since startup.
+            std::uint64_t totalInvocations = 0;
+            // Invocations the dispatcher refused because it could not accept them.
+            std::uint64_t rejectedInvocations = 0;
+            // Accepted invocations dropped when the application stopped.
+            std::uint64_t discardedInvocations = 0;
+        };
+
+        [[nodiscard]] Statistics Stats() const;
+
         Dispatcher& RegisterUnhandledExceptionHandler(UnhandledExceptionHandler handler);
         [[nodiscard]] EventToken SubscribeUnhandledExceptionHandler(UnhandledExceptionHandler handler);
         bool UnsubscribeUnhandledExceptionHandler(EventToken token);
@@ -109,6 +162,9 @@ namespace photinox
         static void InvokeCallback(void* state) noexcept;
         static void BeginInvokeCallback(void* state) noexcept;
         static void ReleaseInvokeState(void* state) noexcept;
+
+        // Posts the record and reports one that never runs through onDiscard.
+        [[nodiscard]] bool ScheduleAsync(DispatcherCallback callback, std::function<void(std::exception_ptr)> onDiscard) const;
 
         void VerifyAccessToCreateWindow();
     };

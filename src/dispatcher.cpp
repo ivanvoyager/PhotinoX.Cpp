@@ -6,9 +6,11 @@
 
 #include <eventpp/callbacklist.h>
 
+#include <atomic>
 #include <cassert>
 #include <cstdint>
 #include <exception>
+#include <future>
 #include <mutex>
 #include <stdexcept>
 #include <thread>
@@ -24,6 +26,8 @@ namespace photinox
             DispatcherCallback callback;
             std::exception_ptr exception = nullptr;
             const Dispatcher* dispatcher = nullptr;
+            // Reports a record the native layer refused or dropped without running it.
+            std::function<void(std::exception_ptr)> onDiscard;
         };
 
         template<typename TCallback>
@@ -46,6 +50,12 @@ namespace photinox
         std::mutex threadMutex;
         std::thread::id threadId;
 
+        std::atomic<std::uint64_t> pendingInvokes = 0;
+        std::atomic<std::uint64_t> pendingPosts = 0;
+        std::atomic<std::uint64_t> totalInvocations = 0;
+        std::atomic<std::uint64_t> rejectedInvocations = 0;
+        std::atomic<std::uint64_t> discardedInvocations = 0;
+
         using UnhandledExceptionHandlerList = eventpp::CallbackList<void(std::exception_ptr)>;
 
         UnhandledExceptionHandlerList unhandledExceptionHandlers;
@@ -64,6 +74,11 @@ namespace photinox
 
     void Dispatcher::OnUnhandledException(std::exception_ptr exception) const noexcept
     {
+#ifndef NDEBUG
+        // Mirrors Debug.Fail: an exception reached the dispatcher boundary unhandled.
+        assert(false && "Unhandled dispatcher exception");
+#endif
+
         try
         {
             impl_->unhandledExceptionHandlers(std::move(exception));
@@ -71,6 +86,18 @@ namespace photinox
         catch (...)
         {
         }
+    }
+
+    Dispatcher::Statistics Dispatcher::Stats() const
+    {
+        return Statistics
+        {
+            .pendingInvokes = impl_->pendingInvokes.load(std::memory_order_relaxed),
+            .pendingPosts = impl_->pendingPosts.load(std::memory_order_relaxed),
+            .totalInvocations = impl_->totalInvocations.load(std::memory_order_relaxed),
+            .rejectedInvocations = impl_->rejectedInvocations.load(std::memory_order_relaxed),
+            .discardedInvocations = impl_->discardedInvocations.load(std::memory_order_relaxed)
+        };
     }
 
     bool Dispatcher::CheckAccess() const
@@ -141,11 +168,32 @@ namespace photinox
             if (invokeState->dispatcher)
                 invokeState->dispatcher->OnUnhandledException(std::current_exception());
         }
+
+        if (invokeState->dispatcher)
+            invokeState->dispatcher->impl_->pendingPosts.fetch_sub(1, std::memory_order_relaxed);
     }
 
     void Dispatcher::ReleaseInvokeState(void* state) noexcept
     {
-        delete static_cast<InvokeState*>(state);
+        std::unique_ptr<InvokeState> invokeState(static_cast<InvokeState*>(state));
+
+        if (invokeState->dispatcher)
+        {
+            invokeState->dispatcher->impl_->pendingPosts.fetch_sub(1, std::memory_order_relaxed);
+            invokeState->dispatcher->impl_->discardedInvocations.fetch_add(1, std::memory_order_relaxed);
+        }
+
+        if (!invokeState->onDiscard)
+            return;
+
+        try
+        {
+            invokeState->onDiscard(std::make_exception_ptr(
+                std::runtime_error("The dispatcher callback was discarded before it ran.")));
+        }
+        catch (...)
+        {
+        }
     }
 
     void Dispatcher::Invoke(DispatcherCallback callback) const
@@ -160,11 +208,21 @@ namespace photinox
 
         InvokeState state
         {
-            .callback = std::move(callback)
+            .callback = std::move(callback),
+            .dispatcher = this
         };
 
-        if (!impl_->library.ApplicationInvoke(InvokeCallback, &state))
+        impl_->pendingInvokes.fetch_add(1, std::memory_order_relaxed);
+        const bool scheduled = impl_->library.ApplicationInvoke(InvokeCallback, &state);
+        impl_->pendingInvokes.fetch_sub(1, std::memory_order_relaxed);
+
+        if (!scheduled)
+        {
+            impl_->rejectedInvocations.fetch_add(1, std::memory_order_relaxed);
             throw std::runtime_error("Failed to schedule the callback on the dispatcher thread.");
+        }
+
+        impl_->totalInvocations.fetch_add(1, std::memory_order_relaxed);
 
         if (state.exception)
             std::rethrow_exception(state.exception);
@@ -182,11 +240,21 @@ namespace photinox
 
         InvokeState state
         {
-            .callback = std::move(callback)
+            .callback = std::move(callback),
+            .dispatcher = this
         };
 
-        if (!impl_->library.ApplicationInvoke(InvokeCallback, &state))
+        impl_->pendingInvokes.fetch_add(1, std::memory_order_relaxed);
+        const bool scheduled = impl_->library.ApplicationInvoke(InvokeCallback, &state);
+        impl_->pendingInvokes.fetch_sub(1, std::memory_order_relaxed);
+
+        if (!scheduled)
+        {
+            impl_->rejectedInvocations.fetch_add(1, std::memory_order_relaxed);
             return false;
+        }
+
+        impl_->totalInvocations.fetch_add(1, std::memory_order_relaxed);
 
         if (state.exception)
             std::rethrow_exception(state.exception);
@@ -196,15 +264,58 @@ namespace photinox
 
     bool Dispatcher::BeginInvoke(DispatcherCallback callback) const
     {
+        return ScheduleAsync(std::move(callback), {});
+    }
+
+    std::future<void> Dispatcher::PostAsync(DispatcherCallback callback) const
+    {
+        auto completion = std::make_shared<std::promise<void>>();
+        std::future<void> future = completion->get_future();
+
+        (void)ScheduleAsync([callback = std::move(callback), completion]
+                            {
+                                try
+                                {
+                                    callback();
+                                    completion->set_value();
+                                }
+                                catch (...)
+                                {
+                                    completion->set_exception(std::current_exception());
+                                }
+                            },
+                            [completion](std::exception_ptr exception)
+                            {
+                                completion->set_exception(std::move(exception));
+                            });
+
+        return future;
+    }
+
+    bool Dispatcher::ScheduleAsync(DispatcherCallback callback, std::function<void(std::exception_ptr)> onDiscard) const
+    {
         ValidateCallback(callback);
 
         auto state = std::make_unique<InvokeState>();
         state->callback = std::move(callback);
         state->dispatcher = this;
+        state->onDiscard = std::move(onDiscard);
+
+        impl_->pendingPosts.fetch_add(1, std::memory_order_relaxed);
 
         if (!impl_->library.ApplicationBeginInvoke(BeginInvokeCallback, ReleaseInvokeState, state.get()))
-            return false;
+        {
+            impl_->pendingPosts.fetch_sub(1, std::memory_order_relaxed);
+            impl_->rejectedInvocations.fetch_add(1, std::memory_order_relaxed);
 
+            if (state->onDiscard)
+                state->onDiscard(std::make_exception_ptr(
+                    std::runtime_error("Failed to schedule the callback on the dispatcher thread.")));
+
+            return false;
+        }
+
+        impl_->totalInvocations.fetch_add(1, std::memory_order_relaxed);
         state.release();
         return true;
     }
