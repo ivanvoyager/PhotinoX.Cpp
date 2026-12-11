@@ -117,6 +117,7 @@ namespace photinox
         void EnsureApartment();
 
         void ThrowIfRunning(std::string_view memberName) const;
+        void ThrowIfShuttingDown(std::string_view memberName) const;
 
         [[nodiscard]] bool ShouldStartMainLoop() const noexcept;
 

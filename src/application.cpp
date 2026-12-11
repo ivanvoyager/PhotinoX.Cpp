@@ -576,8 +576,7 @@ namespace photinox
         if (!IsValidShutdownMode(shutdownMode))
             throw std::invalid_argument("shutdownMode");
 
-        if (IsShuttingDown())
-            throw std::logic_error("Cannot change shutdown mode while the application is shutting down.");
+        ThrowIfShuttingDown("shutdown mode");
 
         impl_->shutdownMode = shutdownMode;
         return *this;
@@ -595,8 +594,7 @@ namespace photinox
         if (IsRunning())
             GetDispatcher().VerifyAccess();
 
-        if (IsShuttingDown())
-            throw std::logic_error("Cannot change the main window while the application is shutting down.");
+        ThrowIfShuttingDown("the main window");
 
         impl_->mainWindow.store(mainWindow, std::memory_order_release);
         return *this;
@@ -683,6 +681,12 @@ namespace photinox
             throw std::logic_error(std::string(memberName) + " cannot be used after the application has started.");
     }
 
+    void Application::ThrowIfShuttingDown(std::string_view memberName) const
+    {
+        if (IsShuttingDown())
+            throw std::logic_error("Cannot change " + std::string(memberName) + " while the application is shutting down.");
+    }
+
     void Application::EnsureApartment()
     {
         if (!impl_->apartment)
@@ -708,6 +712,9 @@ namespace photinox
 
             if (mainWindow)
             {
+                // Startup bookkeeping, not a public mutation: the thread is already verified above,
+                // and a shutdown in progress can only be the previous run's leftover state, which
+                // the native run resets. The public setter's checks do not apply here.
                 Window* previousMainWindow = impl_->mainWindow.exchange(mainWindow, std::memory_order_acq_rel);
 
                 try
