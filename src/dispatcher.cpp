@@ -322,7 +322,7 @@ namespace photinox
         return true;
     }
 
-    // Event subscription methods
+    // Event handlers
 
     // Unhandled Exception Handlers
 

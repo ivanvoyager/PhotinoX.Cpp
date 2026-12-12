@@ -8,6 +8,7 @@
 #include "native/window.hpp"
 
 #include "event_subscription.internal.hpp"
+#include "menu.internal.hpp"
 #include "platform_paths.internal.hpp"
 
 #include <eventpp/callbacklist.h>
@@ -17,8 +18,10 @@
 #include <cctype>
 #include <cstdint>
 #include <cstring>
+#include <deque>
 #include <filesystem>
 #include <limits>
+#include <optional>
 #include <ranges>
 #include <stdexcept>
 #include <string>
@@ -328,6 +331,9 @@ namespace photinox
 
         std::unordered_map<std::string, CustomSchemeHandler> customSchemes;
 
+        std::optional<Menu> menu;
+        std::unordered_map<std::int32_t, std::string> menuCommandIds;
+
         using WindowHandlerList = eventpp::CallbackList<void()>;
         using ClosingHandlerList = eventpp::CallbackList<void(ClosingEventArgs&)>;
 
@@ -389,6 +395,9 @@ namespace photinox
         std::unordered_map<std::uint64_t, WebViewAttachFailedHandlerList::Handle> webViewAttachFailedHandlerSubscriptions;
 
         bool isCreating = false;
+        // Set while the native window is being constructed: a menu assigned in that window, including
+        // from a Created handler, is stored in the model and applied once after the constructor returns.
+        bool isInitializing = false;
         bool isClosed = false;
         bool forceClose = false;
         bool registeredNatively = false;
@@ -397,6 +406,30 @@ namespace photinox
         // Kept after the native window is gone: WebViewAttachErrorCode() reports it once the native
         // instance can no longer be asked.
         int webViewAttachErrorCode = 0;
+
+        void ApplyMenu(const Menu& value)
+        {
+            std::vector<native::MenuItemInitParams> items;
+            std::deque<std::string> strings;
+            std::unordered_map<std::int32_t, std::string> commandIds;
+
+            detail::SerializeMenu(value, items, strings, commandIds);
+
+            if (!NativeLibrary().WindowSetMenu(nativeInstance, items.empty() ? nullptr : items.data(), static_cast<int>(items.size())))
+                throw std::runtime_error("The native layer rejected the window menu.");
+
+            menu = value;
+            menuCommandIds = std::move(commandIds);
+        }
+
+        void ClearMenu()
+        {
+            if (!NativeLibrary().WindowSetMenu(nativeInstance, nullptr, 0))
+                throw std::runtime_error("The native layer rejected the window menu.");
+
+            menu.reset();
+            menuCommandIds.clear();
+        }
 
         native::WindowInitParams CreateInitParams(Window* window, bool showOnInitialize) noexcept
         {
@@ -1091,7 +1124,7 @@ namespace photinox
             std::terminate();
     }
 
-    // Properties
+    // Startup / initialization
 
     // Title
 
@@ -1534,6 +1567,8 @@ namespace photinox
     }
 
     // Window state
+
+    // WindowState
 
     WindowState Window::GetWindowState() const
     {
@@ -2462,6 +2497,8 @@ namespace photinox
         return *this;
     }
 
+    // ClearBrowserAutoFill
+
     Window& Window::ClearBrowserAutoFill()
     {
         impl_->ThrowIfClosedOrNotInitialized("ClearBrowserAutoFill");
@@ -2480,7 +2517,63 @@ namespace photinox
         }
     }
 
-    // Communication
+    // Menu
+
+    const Menu* Window::GetMenu() const noexcept
+    {
+        return impl_->menu ? &*impl_->menu : nullptr;
+    }
+
+    Window& Window::SetMenu(const Menu& menu)
+    {
+        impl_->ThrowIfClosed("SetMenu");
+        detail::ValidateMenu(menu);
+
+        if (!impl_->nativeInstance || impl_->isInitializing)
+        {
+            impl_->menu = menu;
+            return *this;
+        }
+
+        GetDispatcher().Invoke([this, menu]
+        {
+            impl_->ApplyMenu(menu);
+        });
+
+        return *this;
+    }
+
+    Window& Window::ClearMenu()
+    {
+        impl_->ThrowIfClosed("ClearMenu");
+
+        if (!impl_->nativeInstance || impl_->isInitializing)
+        {
+            impl_->menu.reset();
+            impl_->menuCommandIds.clear();
+            return *this;
+        }
+
+        GetDispatcher().Invoke([this]
+        {
+            impl_->ClearMenu();
+        });
+
+        return *this;
+    }
+
+    bool Window::TryGetMenuItemId(std::int32_t commandId, std::string& itemId) const
+    {
+        const auto iterator = impl_->menuCommandIds.find(commandId);
+
+        if (iterator == impl_->menuCommandIds.end())
+            return false;
+
+        itemId = iterator->second;
+        return true;
+    }
+
+    // SendWebMessage
 
     Window& Window::SendWebMessage(std::string_view message)
     {
@@ -2493,6 +2586,8 @@ namespace photinox
 
         return *this;
     }
+
+    // WebViewAttachErrorCode
 
     int Window::WebViewAttachErrorCode() const
     {
@@ -2594,7 +2689,7 @@ namespace photinox
         return *this;
     }
 
-    // Linux-specific features
+    // Linux
 
     Window& Window::SetLinuxChromelessDragRegion(int height, int rightInset, int leftInset, int topInset)
     {
@@ -2718,7 +2813,7 @@ namespace photinox
         }
     }
 
-    // Getters
+    // State and services
 
     bool Window::IsInitialized() const noexcept
     {
@@ -2819,23 +2914,43 @@ namespace photinox
         impl_->ValidateStartupParameters();
 
         auto params = impl_->CreateInitParams(this, showOnInitialize);
-        void* nativeInstance = impl_->NativeLibrary().WindowCreate(&params);
 
-        // The window may be closed from a Created handler while the native constructor is still
-        // running: the closed notification has already cleared the instance, so the pointer
-        // returned here is dangling and must not be adopted.
-        if (impl_->isClosed)
+        impl_->isInitializing = true;
+
+        try
         {
-            assert(!impl_->nativeInstance);
-            return;
+            void* nativeInstance = impl_->NativeLibrary().WindowCreate(&params);
+
+            // The window may be closed from a Created handler while the native constructor is still
+            // running: the closed notification has already cleared the instance, so the pointer
+            // returned here is dangling and must not be adopted.
+            if (impl_->isClosed)
+            {
+                assert(!impl_->nativeInstance);
+                impl_->isInitializing = false;
+                return;
+            }
+
+            assert(impl_->nativeInstance == nativeInstance);
+
+            if (!nativeInstance)
+                throw std::runtime_error("Native window creation failed.");
+
+            impl_->nativeInstance = nativeInstance;
+
+            if (impl_->menu)
+            {
+                const Menu menu = *impl_->menu;
+                impl_->ApplyMenu(menu);
+            }
+        }
+        catch (...)
+        {
+            impl_->isInitializing = false;
+            throw;
         }
 
-        assert(impl_->nativeInstance == nativeInstance);
-
-        if (!nativeInstance)
-            throw std::runtime_error("Native window creation failed.");
-
-        impl_->nativeInstance = nativeInstance;
+        impl_->isInitializing = false;
     }
 
     void Window::Show()
@@ -2988,7 +3103,7 @@ namespace photinox
         });
     }
 
-    // Event subscription methods
+    // Event handlers
 
     // Creating Handlers
 
@@ -3410,7 +3525,7 @@ namespace photinox
         return impl_->eventSubscriptions.Unsubscribe(impl_->webViewAttachFailedHandlers, impl_->webViewAttachFailedHandlerSubscriptions, token);
     }
 
-    // CustomScheme Handlers
+    // Custom schemes
 
     Window& Window::RegisterCustomSchemeHandler(std::string_view scheme, CustomSchemeHandler handler)
     {

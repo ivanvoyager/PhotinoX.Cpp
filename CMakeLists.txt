@@ -37,6 +37,8 @@ target_sources(
         src/application.cpp
         src/dispatcher.cpp
         src/event_token.cpp
+        src/menu.cpp
+        src/menu.internal.cpp
         src/platform_paths.cpp
         src/window.cpp
         src/window_collection.cpp
@@ -52,6 +54,7 @@ target_sources(
             include/photinox/event_args.hpp
             include/photinox/event_token.hpp
             include/photinox/geometry.hpp
+            include/photinox/menu.hpp
             include/photinox/photinox.hpp
             include/photinox/platform.hpp
             include/photinox/runtime_info.hpp

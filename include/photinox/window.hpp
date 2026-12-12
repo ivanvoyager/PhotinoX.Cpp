@@ -4,7 +4,9 @@
 #include <photinox/dialogs.hpp>
 #include <photinox/event_token.hpp>
 #include <photinox/geometry.hpp>
+#include <photinox/menu.hpp>
 
+#include <cstdint>
 #include <memory>
 #include <span>
 #include <string>
@@ -204,6 +206,16 @@ namespace photinox
 
         [[nodiscard]] int WebViewAttachErrorCode() const;
 
+        // Menu
+
+        // The returned pointer stays valid until the next SetMenu or ClearMenu call. The window
+        // menu takes precedence over Application::MainMenu. A menu assigned before the window is
+        // initialized, including from a Created handler, is stored and applied once when the
+        // native window is created.
+        [[nodiscard]] const Menu* GetMenu() const noexcept;
+        Window& SetMenu(const Menu& menu);
+        Window& ClearMenu();
+
         // Native window API
 
         [[nodiscard]] void* WindowHandle() const;
@@ -214,13 +226,15 @@ namespace photinox
         Window& BeginWindowDrag();
         Window& BeginWindowResize(WindowEdge edge);
 
+        // Linux
+
         Window& SetLinuxChromelessDragRegion(int height, int rightInset = 0, int leftInset = 0, int topInset = 0);
         Window& SetLinuxChromelessDragRegions(std::span<const LayoutRegion> dragRegions, std::span<const LayoutRegion> noDragRegions = {});
 
         [[nodiscard]] int LinuxChromelessResizeBorderThickness() const noexcept;
         Window& SetLinuxChromelessResizeBorderThickness(int thickness);
 
-        // Getters
+        // State and services
 
         [[nodiscard]] bool IsInitialized() const noexcept;
         [[nodiscard]] bool IsClosed() const noexcept;
@@ -349,6 +363,8 @@ namespace photinox
         [[nodiscard]] EventToken SubscribeWebViewAttachFailedHandler(WebViewAttachFailedHandler handler);
         bool UnsubscribeWebViewAttachFailedHandler(EventToken token);
 
+        // Custom schemes
+
         Window& RegisterCustomSchemeHandler(std::string_view scheme, CustomSchemeHandler handler);
 
     private:
@@ -357,9 +373,13 @@ namespace photinox
         class Impl;
         std::unique_ptr<Impl> impl_;
 
+        // Internals
+
         void InternalClose();
         void InitializeCore(bool showOnInitialize);
 
         [[nodiscard]] bool IsRegisteredNatively() const noexcept;
+
+        [[nodiscard]] bool TryGetMenuItemId(std::int32_t commandId, std::string& itemId) const;
     };
 }

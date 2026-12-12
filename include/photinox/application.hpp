@@ -3,10 +3,12 @@
 #include <photinox/callbacks.hpp>
 #include <photinox/dispatcher.hpp>
 #include <photinox/event_token.hpp>
+#include <photinox/menu.hpp>
 #include <photinox/runtime_info.hpp>
 #include <photinox/window_collection.hpp>
 
 #include <any>
+#include <cstdint>
 #include <exception>
 #include <memory>
 #include <string_view>
@@ -32,6 +34,8 @@ namespace photinox
         Application(Application&&) = delete;
         Application& operator=(Application&&) = delete;
 
+        // Startup / configuration
+
         [[nodiscard]] std::string_view Name() const noexcept;
         Application& SetName(std::string_view name);
 
@@ -47,12 +51,26 @@ namespace photinox
         [[nodiscard]] ShutdownMode GetShutdownMode() const noexcept;
         Application& SetShutdownMode(ShutdownMode shutdownMode);
 
+        // Runtime info
+
         [[nodiscard]] std::string_view NativeVersion() const noexcept;
         [[nodiscard]] RuntimeInfo GetRuntimeInfo() const;
+
+        // Menu
+
+        // The application menu is applied to every window that has no menu of its own. The
+        // returned pointer stays valid until the next SetMainMenu or ClearMainMenu call.
+        [[nodiscard]] const Menu* MainMenu() const noexcept;
+        Application& SetMainMenu(const Menu& menu);
+        Application& ClearMainMenu();
+
+        // WebView2 runtime
 
         static void SetWebView2RuntimePath(std::string_view path);
         static void SetWebView2RuntimeInstallAllowed(bool allowed);
         [[nodiscard]] static bool IsWebView2RuntimeAvailable();
+
+        // Runtime state
 
         [[nodiscard]] bool IsRunning() const noexcept;
         [[nodiscard]] bool IsShuttingDown() const noexcept;
@@ -66,6 +84,8 @@ namespace photinox
         [[nodiscard]] WindowCollection& Windows() noexcept;
         [[nodiscard]] const WindowCollection& Windows() const noexcept;
 
+        // Run / shutdown
+
         // Runs the message loop until shutdown and returns the exit code. The calling thread hosts
         // the windows: on Windows it must own a single-threaded apartment, the thread is verified
         // before any window is created, and the apartment is taken for the application lifetime.
@@ -73,7 +93,11 @@ namespace photinox
 
         void Shutdown(int exitCode = 0, bool force = false) const noexcept;
 
+        // Notifications
+
         [[nodiscard]] int ShowNotification(std::string_view title, std::string_view body, std::string_view iconPath = {}, std::any state = {});
+
+        // Event handlers
 
         Application& RegisterStartupHandler(StartupHandler handler);
         [[nodiscard]] EventToken SubscribeStartupHandler(StartupHandler handler);
@@ -86,6 +110,10 @@ namespace photinox
         Application& RegisterExitHandler(ExitHandler handler);
         [[nodiscard]] EventToken SubscribeExitHandler(ExitHandler handler);
         bool UnsubscribeExitHandler(EventToken token);
+
+        Application& RegisterMenuItemInvokedHandler(MenuItemInvokedHandler handler);
+        [[nodiscard]] EventToken SubscribeMenuItemInvokedHandler(MenuItemInvokedHandler handler);
+        bool UnsubscribeMenuItemInvokedHandler(EventToken token);
 
         Application& RegisterNotificationActivatedHandler(NotificationActivatedHandler handler);
         [[nodiscard]] EventToken SubscribeNotificationActivatedHandler(NotificationActivatedHandler handler);
@@ -114,6 +142,8 @@ namespace photinox
         class Impl;
         std::unique_ptr<Impl> impl_;
 
+        // Internals
+
         [[nodiscard]] native::Library& NativeLibrary() const noexcept;
 
         // Takes the thread apartment that hosts the windows, once per application.
@@ -125,8 +155,13 @@ namespace photinox
         [[nodiscard]] bool ShouldStartMainLoop() const noexcept;
 
         void CloseWindows();
+
+        // Native callbacks
+
         void OnWindowCreated(Window& window, bool registered);
         void OnWindowClosed(Window& window);
+
+        void OnMenuItemInvoked(void* windowState, std::int32_t commandId);
 
         void OnUnhandledException(std::exception_ptr exception) const noexcept;
     };
