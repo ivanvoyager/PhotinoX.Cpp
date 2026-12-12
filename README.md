@@ -179,6 +179,8 @@ Exceptions from asynchronous dispatcher operations are forwarded to the dispatch
 
 `Window` provides a dispatcher-aware, multi-window desktop API with explicit lifecycle management, geometry and state control, appearance and visibility settings, WebView configuration and navigation, messaging, custom schemes, native dialogs, monitor information, platform handle access, and typed removable event subscriptions.
 
+`RegisterWebViewAttachFailedHandler(...)` reports a WebView attach failure, and `WebViewAttachErrorCode()` keeps the reported code after the native window is gone. Only the Windows backend reports this: its attach is asynchronous and no content event follows a failure; macOS and Linux create the WebView synchronously and abort the process when that fails.
+
 ```cpp
 Window window(application);
 
