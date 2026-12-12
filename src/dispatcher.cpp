@@ -209,7 +209,8 @@ namespace photinox
         InvokeState state
         {
             .callback = std::move(callback),
-            .dispatcher = this
+            .dispatcher = this,
+            .onDiscard = nullptr
         };
 
         impl_->pendingInvokes.fetch_add(1, std::memory_order_relaxed);
@@ -241,7 +242,8 @@ namespace photinox
         InvokeState state
         {
             .callback = std::move(callback),
-            .dispatcher = this
+            .dispatcher = this,
+            .onDiscard = nullptr
         };
 
         impl_->pendingInvokes.fetch_add(1, std::memory_order_relaxed);
@@ -264,7 +266,7 @@ namespace photinox
 
     bool Dispatcher::BeginInvoke(DispatcherCallback callback) const
     {
-        return ScheduleAsync(std::move(callback), {});
+        return ScheduleAsync(std::move(callback), nullptr);
     }
 
     std::future<void> Dispatcher::PostAsync(DispatcherCallback callback) const
