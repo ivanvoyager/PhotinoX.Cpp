@@ -72,6 +72,8 @@ namespace photinox
         return (static_cast<int>(value) & static_cast<int>(flag)) != 0;
     }
 
+    // On macOS a shortcut may collide with the standard application menu: Command+H is Hide and
+    // Command+Q is Quit, and AppKit clears the duplicate on the custom item.
     struct MenuShortcut final
     {
         std::string Key;

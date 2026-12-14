@@ -325,7 +325,7 @@ Menus are a plain value model: build a tree and hand it to the application or to
 ```cpp
 MenuItem file = MenuItem::Submenu("file", "File");
 file.AddItem(MenuItem::Command("hello", "Hello", MenuItemRole::None,
-                               MenuShortcut{"H", MenuShortcutModifiers::Primary}));
+                               MenuShortcut{"H", MenuShortcutModifiers::Primary | MenuShortcutModifiers::Shift}));
 file.AddItem(MenuItem::Separator());
 file.AddItem(MenuItem::Command("quit", "Quit", MenuItemRole::Quit));
 
@@ -344,7 +344,7 @@ application.SetMainMenu(menu);
 
 Assigning a menu validates the whole tree first, and an invalid tree throws `std::invalid_argument` before the current menu changes: every item except a separator needs a unique identifier and a title, a separator cannot have a role or a shortcut, container roles require a top-level submenu, and a shortcut needs a key. To check a tree without applying it, call `menu.Validate()`: it throws the same `std::invalid_argument` and never touches native state. Command identifiers are assigned by the wrapper, so `MenuItemInvokedEventArgs::itemId` is the identifier given to the command item.
 
-Roles such as `Cut` or `Quit` are executed by the platform and do not raise `MenuItemInvoked`. Menus are supported on Windows, macOS and Linux. A menu the native layer refuses surfaces as `std::runtime_error`.
+Roles such as `Cut` or `Quit` are executed by the platform and do not raise `MenuItemInvoked`. Menus are supported on Windows, macOS and Linux. A menu the native layer refuses surfaces as `std::runtime_error`. On macOS a shortcut may collide with the standard application menu: Command+H is Hide and Command+Q is Quit, and AppKit clears the duplicate on the custom item, so avoid these combinations — the example above uses Shift for that reason.
 
 ### Exception model
 
