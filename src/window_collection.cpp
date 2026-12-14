@@ -150,6 +150,8 @@ namespace photinox
         if (windows.empty())
             return;
 
+        bool removed = false;
+
         {
             std::scoped_lock lock(impl_->windowsMutex);
 
@@ -163,9 +165,17 @@ namespace photinox
                 assert(iterator != impl_->windows.end());
 
                 if (iterator != impl_->windows.end())
+                {
                     impl_->windows.erase(iterator);
+                    removed = true;
+                }
             }
         }
+
+        // Same rule as the managed snapshot: a notification is raised only when the entry was
+        // actually removed, so an unknown window does not produce a removal event.
+        if (!removed)
+            return;
 
         WindowCollectionChangedEventArgs args
         {

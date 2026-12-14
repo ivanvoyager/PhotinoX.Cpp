@@ -31,6 +31,7 @@ namespace photinox::native
     using NewWindowRequestedCallback = bool (*)(Utf8String uri, void* state);
     using ContentLoadingCallback = void (*)(Utf8String uri, void* state);
     using ContentLoadedCallback = void (*)(Utf8String uri, void* state);
+    using WebViewAttachFailedCallback = void (*)(int errorCode, void* state);
 
     struct WindowInitCallbacks
     {
@@ -52,12 +53,14 @@ namespace photinox::native
         NewWindowRequestedCallback newWindowRequestedHandler;
         ContentLoadingCallback contentLoadingHandler;
         ContentLoadedCallback contentLoadedHandler;
+        WebViewAttachFailedCallback webViewAttachFailedHandler;
 
+        // Passed to every handler above as its last argument.
         void* callbackState;
     };
 
     static_assert(std::is_standard_layout_v<WindowInitCallbacks>);
-    static_assert(sizeof(WindowInitCallbacks) == 152);
+    static_assert(sizeof(WindowInitCallbacks) == 160);
 
     struct WindowInitOptions
     {
@@ -146,7 +149,7 @@ namespace photinox::native
 
     struct WindowInitParams
     {
-        static constexpr int NativeAbiVersion = 9;
+        static constexpr int NativeAbiVersion = 10;
 
         int size;
         int abiVersion;
@@ -163,10 +166,10 @@ namespace photinox::native
     static_assert(std::is_standard_layout_v<WindowInitParams>);
 
     static_assert(offsetof(WindowInitParams, callbacks) == 16);
-    static_assert(offsetof(WindowInitParams, window) == 168);
-    static_assert(offsetof(WindowInitParams, linuxChromeless) == 192);
-    static_assert(offsetof(WindowInitParams, geometry) == 212);
-    static_assert(offsetof(WindowInitParams, browser) == 256);
+    static_assert(offsetof(WindowInitParams, window) == 176);
+    static_assert(offsetof(WindowInitParams, linuxChromeless) == 200);
+    static_assert(offsetof(WindowInitParams, geometry) == 220);
+    static_assert(offsetof(WindowInitParams, browser) == 264);
 
-    static_assert(sizeof(WindowInitParams) == 448);
+    static_assert(sizeof(WindowInitParams) == 456);
 }

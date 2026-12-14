@@ -112,6 +112,18 @@ namespace photinox
         std::string uri;
     };
 
+    struct WebViewAttachFailedEventArgs
+    {
+        int errorCode;
+    };
+
+    struct MenuItemInvokedEventArgs
+    {
+        // Identifier of the command item; the window is nullptr for the application menu.
+        std::string itemId;
+        Window* window = nullptr;
+    };
+
     struct CustomSchemeResponse
     {
         std::vector<std::byte> content;

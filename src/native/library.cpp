@@ -123,6 +123,11 @@ namespace photinox::native
             applicationGetNotificationsEnabled_ = LoadExport<decltype(applicationGetNotificationsEnabled_)>("PhotinoApplication_GetNotificationsEnabled");
             applicationSetNotificationsEnabled_ = LoadExport<decltype(applicationSetNotificationsEnabled_)>("PhotinoApplication_SetNotificationsEnabled");
 
+            //menu
+            applicationSetMainMenu_ = LoadExport<decltype(applicationSetMainMenu_)>("PhotinoApplication_SetMainMenu");
+            windowSetMenu_ = LoadExport<decltype(windowSetMenu_)>("PhotinoWindow_SetMenu");
+            applicationSetMenuItemInvokedCallback_ = LoadExport<decltype(applicationSetMenuItemInvokedCallback_)>("PhotinoApplication_SetMenuItemInvokedCallback");
+
             //window
             windowCreate_ = LoadExport<decltype(windowCreate_)>("Photino_ctor");
             windowShow_ = LoadExport<decltype(windowShow_)>("Photino_Show");
@@ -225,6 +230,7 @@ namespace photinox::native
 
             windowGetUserAgent_ = LoadExport<decltype(windowGetUserAgent_)>("Photino_GetUserAgent");
             windowClearBrowserAutoFill_ = LoadExport<decltype(windowClearBrowserAutoFill_)>("Photino_ClearBrowserAutoFill");
+            windowGetWebViewAttachErrorCode_ = LoadExport<decltype(windowGetWebViewAttachErrorCode_)>("Photino_GetWebViewAttachErrorCode");
 
             //dialogs
             windowShowOpenFile_ = LoadExport<decltype(windowShowOpenFile_)>("Photino_ShowOpenFile");
@@ -358,6 +364,23 @@ namespace photinox::native
     void Library::ApplicationSetNotificationsEnabled(bool enabled) const noexcept
     {
         applicationSetNotificationsEnabled_(enabled);
+    }
+
+    //menu
+
+    bool Library::ApplicationSetMainMenu(const MenuItemInitParams* items, int count) const
+    {
+        return applicationSetMainMenu_(items, count);
+    }
+
+    bool Library::WindowSetMenu(void* instance, const MenuItemInitParams* items, int count) const
+    {
+        return windowSetMenu_(instance, items, count);
+    }
+
+    void Library::ApplicationSetMenuItemInvokedCallback(MenuItemInvokedCallback callback, void* state) const noexcept
+    {
+        applicationSetMenuItemInvokedCallback_(callback, state);
     }
 
     //window
@@ -835,6 +858,11 @@ namespace photinox::native
     void Library::WindowClearBrowserAutoFill(void* instance) const noexcept
     {
         windowClearBrowserAutoFill_(instance);
+    }
+
+    int Library::WindowGetWebViewAttachErrorCode(void* instance) const noexcept
+    {
+        return windowGetWebViewAttachErrorCode_(instance);
     }
 
     // dialogs

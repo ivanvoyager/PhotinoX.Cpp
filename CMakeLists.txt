@@ -32,16 +32,13 @@ add_library(PhotinoX::Cpp ALIAS PhotinoX.Cpp)
 target_sources(
     PhotinoX.Cpp
     PRIVATE
-        src/native/application.hpp
-        src/native/callbacks.hpp
         src/native/library.cpp
-        src/native/library.hpp
-        src/native/notification.hpp
-        src/native/runtime_info.hpp
-        src/native/window.hpp
+        src/apartment.internal.cpp
         src/application.cpp
         src/dispatcher.cpp
         src/event_token.cpp
+        src/menu.cpp
+        src/menu.internal.cpp
         src/platform_paths.cpp
         src/window.cpp
         src/window_collection.cpp
@@ -57,6 +54,7 @@ target_sources(
             include/photinox/event_args.hpp
             include/photinox/event_token.hpp
             include/photinox/geometry.hpp
+            include/photinox/menu.hpp
             include/photinox/photinox.hpp
             include/photinox/platform.hpp
             include/photinox/runtime_info.hpp
@@ -95,6 +93,7 @@ if(WIN32)
     target_link_libraries(
         PhotinoX.Cpp
         PRIVATE
+            Ole32
             Shell32
     )
 endif()

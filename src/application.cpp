@@ -4,7 +4,10 @@
 #include <photinox/window.hpp>
 #include "native/library.hpp"
 
+#include "apartment.internal.hpp"
 #include "event_subscription.internal.hpp"
+#include "menu.internal.hpp"
+#include "platform_paths.internal.hpp"
 
 #include <eventpp/callbacklist.h>
 
@@ -13,9 +16,12 @@
 #include <cassert>
 #include <climits>
 #include <cstdint>
+#include <deque>
 #include <exception>
+#include <optional>
 #include <stdexcept>
 #include <string>
+#include <thread>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -92,9 +98,13 @@ namespace photinox
         std::unique_ptr<Dispatcher> dispatcher;
         std::unique_ptr<WindowCollection> windows;
 
-        std::string name = "PhotinoX";
+        std::unique_ptr<internal::ThreadApartment> apartment;
+
+        // The managed binding defaults both of these to the entry assembly name; the executable
+        // name is the C++ equivalent, so both layers send the same kind of value to native.
+        std::string name = detail::GetExecutableName();
         std::string iconPath;
-        std::string notificationRegistrationId = "PhotinoX";
+        std::string notificationRegistrationId = name;
 
         std::atomic<Window*> mainWindow = nullptr;
 
@@ -103,6 +113,7 @@ namespace photinox
         using StartupHandlerList = eventpp::CallbackList<void()>;
         using ShutdownRequestedHandlerList = eventpp::CallbackList<void(ShutdownRequestedEventArgs&)>;
         using ExitHandlerList = eventpp::CallbackList<void(ExitEventArgs&)>;
+        using MenuItemInvokedHandlerList = eventpp::CallbackList<void(const MenuItemInvokedEventArgs&)>;
 
         using NotificationActivatedHandlerList = eventpp::CallbackList<void(const NotificationActivatedEventArgs&)>;
         using NotificationActionActivatedHandlerList = eventpp::CallbackList<void(const NotificationActionActivatedEventArgs&)>;
@@ -113,6 +124,8 @@ namespace photinox
         StartupHandlerList startupHandlers;
         ShutdownRequestedHandlerList shutdownRequestedHandlers;
         ExitHandlerList exitHandlers;
+
+        MenuItemInvokedHandlerList menuItemInvokedHandlers;
 
         NotificationActivatedHandlerList notificationActivatedHandlers;
         NotificationActionActivatedHandlerList notificationActionActivatedHandlers;
@@ -125,6 +138,8 @@ namespace photinox
         std::unordered_map<std::uint64_t, StartupHandlerList::Handle> startupHandlerSubscriptions;
         std::unordered_map<std::uint64_t, ShutdownRequestedHandlerList::Handle> shutdownRequestedHandlerSubscriptions;
         std::unordered_map<std::uint64_t, ExitHandlerList::Handle> exitHandlerSubscriptions;
+
+        std::unordered_map<std::uint64_t, MenuItemInvokedHandlerList::Handle> menuItemInvokedHandlerSubscriptions;
 
         std::unordered_map<std::uint64_t, NotificationActivatedHandlerList::Handle> notificationActivatedHandlerSubscriptions;
         std::unordered_map<std::uint64_t, NotificationActionActivatedHandlerList::Handle> notificationActionActivatedHandlerSubscriptions;
@@ -145,10 +160,37 @@ namespace photinox
         std::unordered_map<int, std::unique_ptr<NotificationState>> notificationStates;
         int nextNotificationId = 0;
 
+        std::optional<Menu> mainMenu;
+        std::unordered_map<std::int32_t, std::string> mainMenuCommandIds;
+
         void SetCallbackException(std::exception_ptr exception) noexcept
         {
             if (!callbackException)
                 callbackException = std::move(exception);
+        }
+
+        void ApplyMainMenu(const Menu& value)
+        {
+            std::vector<native::MenuItemInitParams> items;
+            std::deque<std::string> strings;
+            std::unordered_map<std::int32_t, std::string> commandIds;
+
+            detail::SerializeMenu(value, items, strings, commandIds);
+
+            if (!library.ApplicationSetMainMenu(items.empty() ? nullptr : items.data(), static_cast<int>(items.size())))
+                throw std::runtime_error("The native layer rejected the application menu.");
+
+            mainMenu = value;
+            mainMenuCommandIds = std::move(commandIds);
+        }
+
+        void ClearMainMenu()
+        {
+            if (!library.ApplicationSetMainMenu(nullptr, 0))
+                throw std::runtime_error("The native layer rejected the application menu.");
+
+            mainMenu.reset();
+            mainMenuCommandIds.clear();
         }
 
         native::ApplicationInitParams CreateInitParams(Application* application) noexcept
@@ -217,6 +259,26 @@ namespace photinox
         void ClearNotificationStates() noexcept
         {
             notificationStates.clear();
+        }
+
+        // commandId names the invoked item, windowState is the Window pointer registered for the
+        // window that reported the command (nullptr for the main menu), state is the Application
+        // passed when subscribing.
+        static void MenuItemInvokedCallback(std::int32_t commandId, void* windowState, void* state) noexcept
+        {
+            auto* application = static_cast<Application*>(state);
+
+            if (!application)
+                return;
+
+            try
+            {
+                application->OnMenuItemInvoked(windowState, commandId);
+            }
+            catch (...)
+            {
+                application->OnUnhandledException(std::current_exception());
+            }
         }
 
     private:
@@ -481,12 +543,7 @@ namespace photinox
         g_applicationCreated.store(false, std::memory_order_release);
     }
 
-    // Properties
-
-    native::Library& Application::NativeLibrary() const noexcept
-    {
-        return impl_->library;
-    }
+    // Startup / configuration
 
     // Name
 
@@ -572,43 +629,13 @@ namespace photinox
         if (!IsValidShutdownMode(shutdownMode))
             throw std::invalid_argument("shutdownMode");
 
-        if (IsShuttingDown())
-            throw std::logic_error("Cannot change shutdown mode while the application is shutting down.");
+        ThrowIfShuttingDown("shutdown mode");
 
         impl_->shutdownMode = shutdownMode;
         return *this;
     }
 
-    // MainWindow
-
-    Window* Application::MainWindow() const noexcept
-    {
-        return impl_->mainWindow.load(std::memory_order_acquire);
-    }
-
-    Application& Application::SetMainWindow(Window* mainWindow)
-    {
-        if (IsRunning())
-            GetDispatcher().VerifyAccess();
-
-        if (IsShuttingDown())
-            throw std::logic_error("Cannot change the main window while the application is shutting down.");
-
-        impl_->mainWindow.store(mainWindow, std::memory_order_release);
-        return *this;
-    }
-
-    // Windows
-
-    WindowCollection& Application::Windows() noexcept
-    {
-        return *impl_->windows;
-    }
-
-    const WindowCollection& Application::Windows() const noexcept
-    {
-        return *impl_->windows;
-    }
+    // Runtime info
 
     std::string_view Application::NativeVersion() const noexcept
     {
@@ -631,6 +658,55 @@ namespace photinox
         };
     }
 
+    // Menu
+
+    // MainMenu
+
+    const Menu* Application::MainMenu() const noexcept
+    {
+        return impl_->mainMenu ? &*impl_->mainMenu : nullptr;
+    }
+
+    Application& Application::SetMainMenu(const Menu& menu)
+    {
+        ThrowIfShuttingDown("the main menu");
+        detail::ValidateMenu(menu);
+
+        if (!IsRunning())
+        {
+            impl_->mainMenu = menu;
+            return *this;
+        }
+
+        GetDispatcher().Invoke([this, menu]
+        {
+            impl_->ApplyMainMenu(menu);
+        });
+
+        return *this;
+    }
+
+    Application& Application::ClearMainMenu()
+    {
+        ThrowIfShuttingDown("the main menu");
+
+        if (!IsRunning())
+        {
+            impl_->mainMenu.reset();
+            impl_->mainMenuCommandIds.clear();
+            return *this;
+        }
+
+        GetDispatcher().Invoke([this]
+        {
+            impl_->ClearMainMenu();
+        });
+
+        return *this;
+    }
+
+    // WebView2 runtime
+
     void Application::SetWebView2RuntimePath(std::string_view path)
     {
         if constexpr (Platform::IsWindows)
@@ -650,6 +726,8 @@ namespace photinox
     {
         return native::Library::Instance().IsWebView2RuntimeAvailable();
     }
+
+    // Runtime state
 
     bool Application::IsRunning() const noexcept
     {
@@ -671,13 +749,92 @@ namespace photinox
         return *impl_->dispatcher;
     }
 
-    // Methods
+    // MainWindow
+
+    Window* Application::MainWindow() const noexcept
+    {
+        return impl_->mainWindow.load(std::memory_order_acquire);
+    }
+
+    Application& Application::SetMainWindow(Window* mainWindow)
+    {
+        if (IsRunning())
+            GetDispatcher().VerifyAccess();
+
+        ThrowIfShuttingDown("the main window");
+
+        impl_->mainWindow.store(mainWindow, std::memory_order_release);
+        return *this;
+    }
+
+    // Windows
+
+    WindowCollection& Application::Windows() noexcept
+    {
+        return *impl_->windows;
+    }
+
+    const WindowCollection& Application::Windows() const noexcept
+    {
+        return *impl_->windows;
+    }
+
+    // Internals
 
     void Application::ThrowIfRunning(std::string_view memberName) const
     {
         if (IsRunning())
             throw std::logic_error(std::string(memberName) + " cannot be used after the application has started.");
     }
+
+    void Application::ThrowIfShuttingDown(std::string_view memberName) const
+    {
+        if (IsShuttingDown())
+            throw std::logic_error("Cannot change " + std::string(memberName) + " while the application is shutting down.");
+    }
+
+    void Application::EnsureApartment()
+    {
+        if (!impl_->apartment)
+            impl_->apartment = std::make_unique<internal::ThreadApartment>(std::this_thread::get_id());
+
+        impl_->apartment->Initialize();
+    }
+
+    native::Library& Application::NativeLibrary() const noexcept
+    {
+        return impl_->library;
+    }
+
+    bool Application::ShouldStartMainLoop() const noexcept
+    {
+        switch (impl_->shutdownMode)
+        {
+        case ShutdownMode::OnExplicitShutdown:
+            return true;
+
+        case ShutdownMode::OnMainWindowClose:
+            return false;
+
+        default:
+            return !impl_->windows->Empty();
+        }
+    }
+
+    void Application::CloseWindows()
+    {
+        const auto windows = impl_->windows->Snapshot();
+
+        for (auto iterator = windows.rbegin(); iterator != windows.rend(); ++iterator)
+        {
+            Window* window = *iterator;
+
+            if (window)
+                window->InternalClose();
+        }
+    }
+
+    // Run / shutdown
 
     int Application::Run(Window* mainWindow)
     {
@@ -688,8 +845,25 @@ namespace photinox
 
         try
         {
+            // The loop must run on the thread that hosts the windows: the apartment is taken on that
+            // thread and cannot be moved afterwards, so the check comes before the apartment.
+            GetDispatcher().VerifyAccessToCreateWindow();
+
+            EnsureApartment();
+
+            impl_->library.ApplicationSetMenuItemInvokedCallback(&Application::Impl::MenuItemInvokedCallback, this);
+
+            if (impl_->mainMenu)
+            {
+                const Menu mainMenu = *impl_->mainMenu;
+                impl_->ApplyMainMenu(mainMenu);
+            }
+
             if (mainWindow)
             {
+                // Startup bookkeeping, not a public mutation: the thread is already verified above,
+                // and a shutdown in progress can only be the previous run's leftover state, which
+                // the native run resets. The public setter's checks do not apply here.
                 Window* previousMainWindow = impl_->mainWindow.exchange(mainWindow, std::memory_order_acq_rel);
 
                 try
@@ -701,11 +875,23 @@ namespace photinox
                     impl_->mainWindow.store(previousMainWindow, std::memory_order_release);
                     throw;
                 }
+
+                // The main window may be closed while it is being created, for example from a
+                // Created handler. The implicit shutdown then happens before the native loop
+                // exists, so the loop is not started when the shutdown mode says there is nothing
+                // to run; with OnExplicitShutdown the application keeps running without windows.
+                if (mainWindow->IsClosed() && !ShouldStartMainLoop())
+                {
+                    impl_->mainWindow.store(nullptr, std::memory_order_release);
+                    impl_->isRunning.store(false, std::memory_order_release);
+                    return 0;
+                }
             }
 
             auto params = impl_->CreateInitParams(this);
             const int exitCode = impl_->library.ApplicationRun(&params);
 
+            impl_->library.ApplicationSetMenuItemInvokedCallback(nullptr, nullptr);
             impl_->ClearNotificationStates();
 
             assert(impl_->windows->Empty());
@@ -721,6 +907,7 @@ namespace photinox
         catch (...)
         {
             impl_->ClearNotificationStates();
+            impl_->library.ApplicationSetMenuItemInvokedCallback(nullptr, nullptr);
             impl_->mainWindow.store(nullptr, std::memory_order_release);
             impl_->isRunning.store(false, std::memory_order_release);
             throw;
@@ -732,18 +919,7 @@ namespace photinox
         impl_->library.ApplicationShutdown(exitCode, force);
     }
 
-    void Application::CloseWindows()
-    {
-        const auto windows = impl_->windows->Snapshot();
-
-        for (auto iterator = windows.rbegin(); iterator != windows.rend(); ++iterator)
-        {
-            Window* window = *iterator;
-
-            if (window)
-                window->InternalClose();
-        }
-    }
+    // Native callbacks
 
     void Application::OnWindowCreated(Window& window, bool registered)
     {
@@ -763,6 +939,13 @@ namespace photinox
     void Application::OnWindowClosed(Window& window)
     {
         assert(GetDispatcher().CheckAccess());
+
+        // The snapshot owns an entry only while the native layer has not registered the window:
+        // the native collection callback is delivered only inside a running loop, so windows
+        // created or closed outside it are removed here.
+        if (!window.IsRegisteredNatively())
+            impl_->windows->Remove(window);
+
         assert(!impl_->windows->Contains(window));
 
         Window* mainWindow = impl_->mainWindow.load(std::memory_order_acquire);
@@ -770,6 +953,10 @@ namespace photinox
 
         if (isMainWindow)
             impl_->mainWindow.store(nullptr, std::memory_order_release);
+
+        // Nothing to shut down when the loop never started.
+        if (!IsRunning())
+            return;
 
         if (impl_->shutdownMode == ShutdownMode::OnExplicitShutdown)
             return;
@@ -788,6 +975,8 @@ namespace photinox
     {
         impl_->dispatcher->OnUnhandledException(std::move(exception));
     }
+
+    // Notifications
 
     /*  Contract:
     > 0  request accepted/tracked; callbacks may follow
@@ -811,6 +1000,7 @@ namespace photinox
             [this, title = std::string(title), body = std::string(body),
              iconPath = std::string(iconPath), state = std::move(state)]() mutable
             {
+                // Checked before anything is allocated, so a disabled notification costs nothing.
                 if (!impl_->library.ApplicationGetNotificationsEnabled())
                     return 0;
 
@@ -853,7 +1043,7 @@ namespace photinox
             });
     }
 
-    // Event subscription methods
+    // Event handlers
 
     // Startup Handlers
 
@@ -997,5 +1187,57 @@ namespace photinox
     bool Application::UnsubscribeNotificationFailedHandler(EventToken token)
     {
         return impl_->eventSubscriptions.Unsubscribe(impl_->notificationFailedHandlers, impl_->notificationFailedHandlerSubscriptions, token);
+    }
+
+    // Menu Item Invoked Handlers
+
+    Application& Application::RegisterMenuItemInvokedHandler(MenuItemInvokedHandler handler)
+    {
+        RegisterEventHandler(impl_->menuItemInvokedHandlers, std::move(handler));
+        return *this;
+    }
+
+    EventToken Application::SubscribeMenuItemInvokedHandler(MenuItemInvokedHandler handler)
+    {
+        return impl_->eventSubscriptions.Subscribe(impl_->menuItemInvokedHandlers, impl_->menuItemInvokedHandlerSubscriptions, std::move(handler));
+    }
+
+    bool Application::UnsubscribeMenuItemInvokedHandler(EventToken token)
+    {
+        return impl_->eventSubscriptions.Unsubscribe(impl_->menuItemInvokedHandlers, impl_->menuItemInvokedHandlerSubscriptions, token);
+    }
+
+    void Application::OnMenuItemInvoked(void* windowState, std::int32_t commandId)
+    {
+        MenuItemInvokedEventArgs args;
+
+        // The native layer reports the window for every command raised from it, including the
+        // application menu it installed because the window has no menu of its own, so the window
+        // map is tried first and the application map is the fallback.
+        if (windowState)
+        {
+            args.window = static_cast<Window*>(windowState);
+
+            if (!args.window->TryGetMenuItemId(commandId, args.itemId))
+            {
+                const auto iterator = impl_->mainMenuCommandIds.find(commandId);
+
+                if (iterator == impl_->mainMenuCommandIds.end())
+                    return;
+
+                args.itemId = iterator->second;
+            }
+        }
+        else
+        {
+            const auto iterator = impl_->mainMenuCommandIds.find(commandId);
+
+            if (iterator == impl_->mainMenuCommandIds.end())
+                return;
+
+            args.itemId = iterator->second;
+        }
+
+        impl_->menuItemInvokedHandlers(args);
     }
 }

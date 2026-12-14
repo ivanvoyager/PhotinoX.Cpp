@@ -33,11 +33,14 @@ namespace photinox
     using LocationChangedHandler = std::function<void(const LocationChangedEventArgs& args)>;
     using StateChangedHandler = std::function<void(const StateChangedEventArgs& args)>;
 
+    using MenuItemInvokedHandler = std::function<void(const MenuItemInvokedEventArgs& args)>;
+
     using WebMessageReceivedHandler = std::function<void(const WebMessageReceivedEventArgs& args)>;
     using NavigationStartingHandler = std::function<void(NavigationStartingEventArgs& args)>;
     using NewWindowRequestedHandler = std::function<void(const NewWindowRequestedEventArgs& args)>;
     using ContentLoadingHandler = std::function<void(const ContentLoadingEventArgs& args)>;
     using ContentLoadedHandler = std::function<void(const ContentLoadedEventArgs& args)>;
+    using WebViewAttachFailedHandler = std::function<void(const WebViewAttachFailedEventArgs& args)>;
 
     using CustomSchemeHandler = std::function<CustomSchemeResponse(std::string_view scheme, std::string_view url)>;
 }

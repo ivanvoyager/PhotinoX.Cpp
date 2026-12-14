@@ -8,6 +8,7 @@
 #include "native/window.hpp"
 
 #include "event_subscription.internal.hpp"
+#include "menu.internal.hpp"
 #include "platform_paths.internal.hpp"
 
 #include <eventpp/callbacklist.h>
@@ -17,13 +18,17 @@
 #include <cctype>
 #include <cstdint>
 #include <cstring>
+#include <deque>
 #include <filesystem>
 #include <limits>
+#include <optional>
 #include <ranges>
 #include <stdexcept>
 #include <string>
+#include <system_error>
 #include <unordered_map>
 #include <utility>
+#include <vector>
 
 namespace photinox
 {
@@ -326,6 +331,9 @@ namespace photinox
 
         std::unordered_map<std::string, CustomSchemeHandler> customSchemes;
 
+        std::optional<Menu> menu;
+        std::unordered_map<std::int32_t, std::string> menuCommandIds;
+
         using WindowHandlerList = eventpp::CallbackList<void()>;
         using ClosingHandlerList = eventpp::CallbackList<void(ClosingEventArgs&)>;
 
@@ -338,6 +346,7 @@ namespace photinox
         using NewWindowRequestedHandlerList = eventpp::CallbackList<void(const NewWindowRequestedEventArgs&)>;
         using ContentLoadingHandlerList = eventpp::CallbackList<void(const ContentLoadingEventArgs&)>;
         using ContentLoadedHandlerList = eventpp::CallbackList<void(const ContentLoadedEventArgs&)>;
+        using WebViewAttachFailedHandlerList = eventpp::CallbackList<void(const WebViewAttachFailedEventArgs&)>;
 
         WindowHandlerList creatingHandlers;
         WindowHandlerList createdHandlers;
@@ -359,6 +368,7 @@ namespace photinox
         ContentLoadingHandlerList contentLoadingHandlers;
         ContentLoadedHandlerList contentLoadedHandlers;
         ContentLoadedHandlerList initialContentLoadedHandlers;
+        WebViewAttachFailedHandlerList webViewAttachFailedHandlers;
 
         EventSubscriptionRegistry eventSubscriptions;
 
@@ -382,11 +392,44 @@ namespace photinox
         std::unordered_map<std::uint64_t, ContentLoadingHandlerList::Handle> contentLoadingHandlerSubscriptions;
         std::unordered_map<std::uint64_t, ContentLoadedHandlerList::Handle> contentLoadedHandlerSubscriptions;
         std::unordered_map<std::uint64_t, ContentLoadedHandlerList::Handle> initialContentLoadedHandlerSubscriptions;
+        std::unordered_map<std::uint64_t, WebViewAttachFailedHandlerList::Handle> webViewAttachFailedHandlerSubscriptions;
 
         bool isCreating = false;
+        // Set while the native window is being constructed: a menu assigned in that window, including
+        // from a Created handler, is stored in the model and applied once after the constructor returns.
+        bool isInitializing = false;
         bool isClosed = false;
         bool forceClose = false;
+        bool registeredNatively = false;
         bool initialContentLoadedRaised = false;
+
+        // Kept after the native window is gone: WebViewAttachErrorCode() reports it once the native
+        // instance can no longer be asked.
+        int webViewAttachErrorCode = 0;
+
+        void ApplyMenu(const Menu& value)
+        {
+            std::vector<native::MenuItemInitParams> items;
+            std::deque<std::string> strings;
+            std::unordered_map<std::int32_t, std::string> commandIds;
+
+            detail::SerializeMenu(value, items, strings, commandIds);
+
+            if (!NativeLibrary().WindowSetMenu(nativeInstance, items.empty() ? nullptr : items.data(), static_cast<int>(items.size())))
+                throw std::runtime_error("The native layer rejected the window menu.");
+
+            menu = value;
+            menuCommandIds = std::move(commandIds);
+        }
+
+        void ClearMenu()
+        {
+            if (!NativeLibrary().WindowSetMenu(nativeInstance, nullptr, 0))
+                throw std::runtime_error("The native layer rejected the window menu.");
+
+            menu.reset();
+            menuCommandIds.clear();
+        }
 
         native::WindowInitParams CreateInitParams(Window* window, bool showOnInitialize) noexcept
         {
@@ -418,6 +461,7 @@ namespace photinox
             params.callbacks.newWindowRequestedHandler = NewWindowRequestedCallback;
             params.callbacks.contentLoadingHandler = ContentLoadingCallback;
             params.callbacks.contentLoadedHandler = ContentLoadedCallback;
+            params.callbacks.webViewAttachFailedHandler = WebViewAttachFailedCallback;
 
             params.callbacks.callbackState = window;
 
@@ -488,67 +532,110 @@ namespace photinox
 
         void ValidateStartupParameters() const
         {
-            if (startString.empty() && startUrl.empty())
+            // Every rule is collected before throwing: the caller gets the whole list instead of
+            // the first problem, the same way the managed binding reports its parameter errors.
+            std::vector<std::string> errors;
+
+            if (TrimAsciiWhitespace(startString).empty() && TrimAsciiWhitespace(startUrl).empty())
             {
-                throw std::invalid_argument("An initial URL or HTML string must be supplied with Load or LoadString.");
+                errors.emplace_back(
+                    "An initial URL or HTML string must be supplied in StartUrl or StartString for the browser control to navigate to.");
             }
 
-            if (!startString.empty() && !startUrl.empty())
-                throw std::invalid_argument("StartString and StartUrl cannot be specified at the same time.");
-
             if (!IsValidWindowState(windowState))
-                throw std::invalid_argument("windowState");
+                errors.emplace_back("Invalid WindowState value: " + std::to_string(static_cast<int>(windowState)) + ".");
+
+            std::error_code iconError;
+            const bool iconExists = std::filesystem::is_regular_file(iconFile, iconError);
+
+            if (!TrimAsciiWhitespace(iconFile).empty() && !iconExists)
+                errors.emplace_back("IconFile: " + iconFile + " cannot be found.");
 
             if (centerOnInitialize && useOsDefaultLocation)
-                throw std::invalid_argument("CenterOnInitialize cannot be used with UseOsDefaultLocation.");
+                errors.emplace_back("CenterOnInitialize cannot be used with UseOsDefaultLocation.");
 
             if (size.width < 0)
-                throw std::invalid_argument("width");
+                errors.emplace_back("Width cannot be negative. Width: " + std::to_string(size.width) + ".");
 
             if (size.height < 0)
-                throw std::invalid_argument("height");
+                errors.emplace_back("Height cannot be negative. Height: " + std::to_string(size.height) + ".");
 
             if (minSize.width < 0)
-                throw std::invalid_argument("minWidth");
+                errors.emplace_back("MinWidth cannot be negative. MinWidth: " + std::to_string(minSize.width) + ".");
 
             if (minSize.height < 0)
-                throw std::invalid_argument("minHeight");
+                errors.emplace_back("MinHeight cannot be negative. MinHeight: " + std::to_string(minSize.height) + ".");
 
             if (maxSize.width < 0)
-                throw std::invalid_argument("maxWidth");
+                errors.emplace_back("MaxWidth cannot be negative. MaxWidth: " + std::to_string(maxSize.width) + ".");
 
             if (maxSize.height < 0)
-                throw std::invalid_argument("maxHeight");
+                errors.emplace_back("MaxHeight cannot be negative. MaxHeight: " + std::to_string(maxSize.height) + ".");
 
             if (minSize.width > maxSize.width)
-                throw std::invalid_argument("minWidth");
+            {
+                errors.emplace_back("MinWidth cannot be greater than MaxWidth. MinWidth: " + std::to_string(minSize.width) +
+                                    ", MaxWidth: " + std::to_string(maxSize.width) + ".");
+            }
 
             if (minSize.height > maxSize.height)
-                throw std::invalid_argument("minHeight");
+            {
+                errors.emplace_back("MinHeight cannot be greater than MaxHeight. MinHeight: " + std::to_string(minSize.height) +
+                                    ", MaxHeight: " + std::to_string(maxSize.height) + ".");
+            }
+            // Platform policy: only Windows rejects these combinations; the Linux and macOS
+            // backends have no such restriction.
 #ifdef _WIN32
             if (chromeless && (useOsDefaultLocation || useOsDefaultSize))
             {
-                throw std::invalid_argument("Chromeless cannot be used with UseOsDefaultLocation or "
-                                            "UseOsDefaultSize on Windows. Size and location must be specified.");
+                errors.emplace_back("Chromeless cannot be used with UseOsDefaultLocation or UseOsDefaultSize on Windows. "
+                                    "Size and location must be specified.");
             }
 
             if (transparent && !chromeless)
-                throw std::invalid_argument("Transparent windows must be chromeless on Windows.");
+                errors.emplace_back("Transparent windows must be chromeless on Windows.");
 #endif
+            // Field sanity, not platform policy: checked on every platform, so a bad value meant
+            // for Linux is caught by a Windows or macOS build as well.
             if (linuxChromelessDragRegionHeight < 0)
-                throw std::invalid_argument("Linux chromeless drag region height cannot be negative.");
+            {
+                errors.emplace_back("DragRegionHeight cannot be negative. DragRegionHeight: " +
+                                    std::to_string(linuxChromelessDragRegionHeight) + ".");
+            }
 
             if (linuxChromelessDragRegionLeftInset < 0)
-                throw std::invalid_argument("Linux chromeless drag region left inset cannot be negative.");
+            {
+                errors.emplace_back("DragRegionLeftInset cannot be negative. DragRegionLeftInset: " +
+                                    std::to_string(linuxChromelessDragRegionLeftInset) + ".");
+            }
 
             if (linuxChromelessDragRegionTopInset < 0)
-                throw std::invalid_argument("Linux chromeless drag region top inset cannot be negative.");
+            {
+                errors.emplace_back("DragRegionTopInset cannot be negative. DragRegionTopInset: " +
+                                    std::to_string(linuxChromelessDragRegionTopInset) + ".");
+            }
 
             if (linuxChromelessDragRegionRightInset < 0)
-                throw std::invalid_argument("Linux chromeless drag region right inset cannot be negative.");
+            {
+                errors.emplace_back("DragRegionRightInset cannot be negative. DragRegionRightInset: " +
+                                    std::to_string(linuxChromelessDragRegionRightInset) + ".");
+            }
 
             if (linuxChromelessResizeBorderThickness < 0)
-                throw std::invalid_argument("Linux chromeless resize border thickness cannot be negative.");
+            {
+                errors.emplace_back("ResizeBorderThickness cannot be negative. ResizeBorderThickness: " +
+                                    std::to_string(linuxChromelessResizeBorderThickness) + ".");
+            }
+
+            if (errors.empty())
+                return;
+
+            std::string message = "The window startup parameters are invalid:";
+
+            for (const auto& error : errors)
+                message += "\n- " + error;
+
+            throw std::invalid_argument(message);
         }
 
         void ThrowIfClosed(std::string_view memberName) const
@@ -639,6 +726,7 @@ namespace photinox
             assert(!impl.nativeInstance);
 
             impl.nativeInstance = instance;
+            impl.registeredNatively = registered;
 
             InvokeEvent(impl.application, [&impl, &window, registered]
             {
@@ -1002,6 +1090,24 @@ namespace photinox
             });
         }
 
+        static void WebViewAttachFailedCallback(int errorCode, void* state) noexcept
+        {
+            auto& window = *static_cast<Window*>(state);
+            auto& impl = *window.impl_;
+
+            impl.webViewAttachErrorCode = errorCode;
+
+            InvokeEvent(impl.application, [&impl, errorCode]
+            {
+                const WebViewAttachFailedEventArgs args
+                {
+                    .errorCode = errorCode
+                };
+
+                impl.webViewAttachFailedHandlers(args);
+            });
+        }
+
     }; // class Window::Impl
 
     Window::Window(Application& application, Window* parent)
@@ -1018,7 +1124,7 @@ namespace photinox
             std::terminate();
     }
 
-    // Properties
+    // Startup / initialization
 
     // Title
 
@@ -1461,6 +1567,8 @@ namespace photinox
     }
 
     // Window state
+
+    // WindowState
 
     WindowState Window::GetWindowState() const
     {
@@ -2389,6 +2497,8 @@ namespace photinox
         return *this;
     }
 
+    // ClearBrowserAutoFill
+
     Window& Window::ClearBrowserAutoFill()
     {
         impl_->ThrowIfClosedOrNotInitialized("ClearBrowserAutoFill");
@@ -2407,7 +2517,63 @@ namespace photinox
         }
     }
 
-    // Communication
+    // Menu
+
+    const Menu* Window::GetMenu() const noexcept
+    {
+        return impl_->menu ? &*impl_->menu : nullptr;
+    }
+
+    Window& Window::SetMenu(const Menu& menu)
+    {
+        impl_->ThrowIfClosed("SetMenu");
+        detail::ValidateMenu(menu);
+
+        if (!impl_->nativeInstance || impl_->isInitializing)
+        {
+            impl_->menu = menu;
+            return *this;
+        }
+
+        GetDispatcher().Invoke([this, menu]
+        {
+            impl_->ApplyMenu(menu);
+        });
+
+        return *this;
+    }
+
+    Window& Window::ClearMenu()
+    {
+        impl_->ThrowIfClosed("ClearMenu");
+
+        if (!impl_->nativeInstance || impl_->isInitializing)
+        {
+            impl_->menu.reset();
+            impl_->menuCommandIds.clear();
+            return *this;
+        }
+
+        GetDispatcher().Invoke([this]
+        {
+            impl_->ClearMenu();
+        });
+
+        return *this;
+    }
+
+    bool Window::TryGetMenuItemId(std::int32_t commandId, std::string& itemId) const
+    {
+        const auto iterator = impl_->menuCommandIds.find(commandId);
+
+        if (iterator == impl_->menuCommandIds.end())
+            return false;
+
+        itemId = iterator->second;
+        return true;
+    }
+
+    // SendWebMessage
 
     Window& Window::SendWebMessage(std::string_view message)
     {
@@ -2419,6 +2585,19 @@ namespace photinox
         });
 
         return *this;
+    }
+
+    // WebViewAttachErrorCode
+
+    int Window::WebViewAttachErrorCode() const
+    {
+        if (!impl_->nativeInstance)
+            return impl_->webViewAttachErrorCode;
+
+        return GetDispatcher().Invoke([this]
+        {
+            return impl_->NativeLibrary().WindowGetWebViewAttachErrorCode(impl_->nativeInstance);
+        });
     }
 
     // Native window API
@@ -2510,7 +2689,7 @@ namespace photinox
         return *this;
     }
 
-    // Linux-specific features
+    // Linux
 
     Window& Window::SetLinuxChromelessDragRegion(int height, int rightInset, int leftInset, int topInset)
     {
@@ -2634,7 +2813,7 @@ namespace photinox
         }
     }
 
-    // Getters
+    // State and services
 
     bool Window::IsInitialized() const noexcept
     {
@@ -2644,6 +2823,11 @@ namespace photinox
     bool Window::IsClosed() const noexcept
     {
         return impl_->isClosed;
+    }
+
+    bool Window::IsRegisteredNatively() const noexcept
+    {
+        return impl_->registeredNatively;
     }
 
     bool Window::IsVisible() const
@@ -2711,6 +2895,8 @@ namespace photinox
 
         GetDispatcher().VerifyAccessToCreateWindow();
 
+        impl_->application.EnsureApartment();
+
         impl_->isCreating = true;
 
         try
@@ -2728,14 +2914,43 @@ namespace photinox
         impl_->ValidateStartupParameters();
 
         auto params = impl_->CreateInitParams(this, showOnInitialize);
-        void* nativeInstance = impl_->NativeLibrary().WindowCreate(&params);
 
-        assert(impl_->nativeInstance == nativeInstance);
+        impl_->isInitializing = true;
 
-        if (!nativeInstance)
-            throw std::runtime_error("Native window creation failed.");
+        try
+        {
+            void* nativeInstance = impl_->NativeLibrary().WindowCreate(&params);
 
-        impl_->nativeInstance = nativeInstance;
+            // The window may be closed from a Created handler while the native constructor is still
+            // running: the closed notification has already cleared the instance, so the pointer
+            // returned here is dangling and must not be adopted.
+            if (impl_->isClosed)
+            {
+                assert(!impl_->nativeInstance);
+                impl_->isInitializing = false;
+                return;
+            }
+
+            assert(impl_->nativeInstance == nativeInstance);
+
+            if (!nativeInstance)
+                throw std::runtime_error("Native window creation failed.");
+
+            impl_->nativeInstance = nativeInstance;
+
+            if (impl_->menu)
+            {
+                const Menu menu = *impl_->menu;
+                impl_->ApplyMenu(menu);
+            }
+        }
+        catch (...)
+        {
+            impl_->isInitializing = false;
+            throw;
+        }
+
+        impl_->isInitializing = false;
     }
 
     void Window::Show()
@@ -2888,7 +3103,7 @@ namespace photinox
         });
     }
 
-    // Event subscription methods
+    // Event handlers
 
     // Creating Handlers
 
@@ -3289,6 +3504,28 @@ namespace photinox
     {
         return impl_->eventSubscriptions.Unsubscribe(impl_->initialContentLoadedHandlers, impl_->initialContentLoadedHandlerSubscriptions, token);
     }
+
+    // WebViewAttachFailed Handlers
+
+    Window& Window::RegisterWebViewAttachFailedHandler(WebViewAttachFailedHandler handler)
+    {
+        impl_->ThrowIfClosed("RegisterWebViewAttachFailedHandler");
+        RegisterEventHandler(impl_->webViewAttachFailedHandlers, std::move(handler));
+        return *this;
+    }
+
+    EventToken Window::SubscribeWebViewAttachFailedHandler(WebViewAttachFailedHandler handler)
+    {
+        impl_->ThrowIfClosed("SubscribeWebViewAttachFailedHandler");
+        return impl_->eventSubscriptions.Subscribe(impl_->webViewAttachFailedHandlers, impl_->webViewAttachFailedHandlerSubscriptions, std::move(handler));
+    }
+
+    bool Window::UnsubscribeWebViewAttachFailedHandler(EventToken token)
+    {
+        return impl_->eventSubscriptions.Unsubscribe(impl_->webViewAttachFailedHandlers, impl_->webViewAttachFailedHandlerSubscriptions, token);
+    }
+
+    // Custom schemes
 
     Window& Window::RegisterCustomSchemeHandler(std::string_view scheme, CustomSchemeHandler handler)
     {

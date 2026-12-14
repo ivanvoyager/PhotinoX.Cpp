@@ -4,6 +4,7 @@
 
 #include "application.hpp"
 #include "callbacks.hpp"
+#include "menu.hpp"
 #include "notification.hpp"
 #include "runtime_info.hpp"
 #include "window.hpp"
@@ -51,6 +52,11 @@ namespace photinox::native
         [[nodiscard]] int ApplicationShowNotification(const NotificationShowParams* showParams) const;
         [[nodiscard]] bool ApplicationGetNotificationsEnabled() const noexcept;
         void ApplicationSetNotificationsEnabled(bool enabled) const noexcept;
+
+        //menu
+        [[nodiscard]] bool ApplicationSetMainMenu(const MenuItemInitParams* items, int count) const;
+        [[nodiscard]] bool WindowSetMenu(void* instance, const MenuItemInitParams* items, int count) const;
+        void ApplicationSetMenuItemInvokedCallback(MenuItemInvokedCallback callback, void* state) const noexcept;
 
         //window
         [[nodiscard]] void* WindowCreate(WindowInitParams* initParams) const;
@@ -161,6 +167,8 @@ namespace photinox::native
         [[nodiscard]] std::string WindowGetUserAgent(void* instance) const;
         void WindowClearBrowserAutoFill(void* instance) const noexcept;
 
+        [[nodiscard]] int WindowGetWebViewAttachErrorCode(void* instance) const noexcept;
+
         // dialogs
 
         [[nodiscard]] std::vector<std::string> WindowShowOpenFile(
@@ -228,6 +236,10 @@ namespace photinox::native
         int (*applicationShowNotification_)(const NotificationShowParams*) = nullptr;
         void (*applicationGetNotificationsEnabled_)(bool*) = nullptr;
         void (*applicationSetNotificationsEnabled_)(bool) = nullptr;
+        //menu
+        bool (*applicationSetMainMenu_)(const MenuItemInitParams*, int) = nullptr;
+        bool (*windowSetMenu_)(void*, const MenuItemInitParams*, int) = nullptr;
+        void (*applicationSetMenuItemInvokedCallback_)(MenuItemInvokedCallback, void*) = nullptr;
         //window
         void* (*windowCreate_)(WindowInitParams*) = nullptr;
         bool (*windowShow_)(void*) = nullptr;
@@ -330,6 +342,7 @@ namespace photinox::native
 
         char* (*windowGetUserAgent_)(void*) = nullptr;
         void (*windowClearBrowserAutoFill_)(void*) = nullptr;
+        int (*windowGetWebViewAttachErrorCode_)(void*) = nullptr;
 
         //dialogs
         char** (*windowShowOpenFile_)(void*, Utf8String, Utf8String, bool, Utf8String*, int, int*) = nullptr;

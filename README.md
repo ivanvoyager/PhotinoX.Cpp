@@ -139,6 +139,8 @@ int main()
 
 Only one `Application` instance may exist at a time because PhotinoX.Native provides a process-wide application runtime that owns the native message loop, dispatcher, and platform application state.
 
+On Windows, the application thread must provide a single-threaded apartment: windows, WebView2, and the file dialogs all require it. `Application` takes the apartment once and holds it for its own lifetime, so the thread that starts the application also owns every window it creates. `Run(...)` and the first `Window::Show()`/`Initialize()` throw `std::logic_error` when the calling thread is already initialized as MTA; `Run(...)` additionally throws `std::runtime_error` when it is called from a thread other than the dispatcher thread. `Application` must be destroyed on the thread that ran it.
+
 ### Dispatcher
 
 `Dispatcher` centralizes access to the native application thread.
@@ -152,6 +154,8 @@ Available operations include:
 - `TryInvoke(...)`
 - result-returning `TryInvoke(...)`
 - `BeginInvoke(...)`
+- `InvokeAsync(...)` and `PostAsync(...)`
+- `Stats()`
 - dispatcher-level unhandled exception events
 
 ```cpp
@@ -163,13 +167,19 @@ const int result = application.GetDispatcher().Invoke([]
 
 Asynchronous native callbacks use explicit execution and release callbacks. If a pending operation is canceled during application shutdown, its state is released without executing the user callback.
 
+`InvokeAsync(...)` and `PostAsync(...)` return `std::future` values: the callback runs on the dispatcher thread, and the future receives its result or exception. Scheduling failures and callbacks dropped during shutdown fault the future instead of leaving it pending. Cancellation is not supported: `std::future` has no cancellation model, and a queued entry cannot be withdrawn from the native dispatch queue.
+
 Synchronous operations are canceled the same way: `TryInvoke(...)` returns `false` and `Invoke(...)` throws `std::runtime_error` instead of blocking when the application is shutting down.
 
 Exceptions from asynchronous dispatcher operations are forwarded to the dispatcher unhandled-exception handlers without crossing the native ABI boundary.
 
+`Stats()` reports dispatcher telemetry. `pendingInvokes` and `pendingPosts` show synchronous calls waiting for the dispatcher thread and asynchronous entries queued or running right now; a value that stays above zero indicates a busy or blocked application thread. `totalInvocations` counts accepted requests since startup. `rejectedInvocations` counts scheduling failures, typically a call made before the application starts or while it is shutting down, and `discardedInvocations` counts accepted requests dropped at shutdown.
+
 ### Window
 
 `Window` provides a dispatcher-aware, multi-window desktop API with explicit lifecycle management, geometry and state control, appearance and visibility settings, WebView configuration and navigation, messaging, custom schemes, native dialogs, monitor information, platform handle access, and typed removable event subscriptions.
+
+`RegisterWebViewAttachFailedHandler(...)` reports a WebView attach failure, and `WebViewAttachErrorCode()` keeps the reported code after the native window is gone. Only the Windows backend reports this: its attach is asynchronous and no content event follows a failure; macOS and Linux create the WebView synchronously and abort the process when that fails.
 
 ```cpp
 Window window(application);
@@ -307,6 +317,34 @@ application.RegisterNotificationActivatedHandler(
 ```
 
 Notification state is released when a terminal callback is received, when the request is rejected, or when the application finishes running.
+
+### Native menus
+
+Menus are a plain value model: build a tree and hand it to the application or to a window. `SetMainMenu` applies to every window without a menu of its own, `SetMenu` overrides it for a single window.
+
+```cpp
+MenuItem file = MenuItem::Submenu("file", "File");
+file.AddItem(MenuItem::Command("hello", "Hello", MenuItemRole::None,
+                               MenuShortcut{"H", MenuShortcutModifiers::Primary}));
+file.AddItem(MenuItem::Separator());
+file.AddItem(MenuItem::Command("quit", "Quit", MenuItemRole::Quit));
+
+Menu menu;
+menu.AddSubmenu(std::move(file));
+
+application.RegisterMenuItemInvokedHandler([](const MenuItemInvokedEventArgs& args)
+{
+    std::cout << args.itemId
+              << (args.window ? " from a window menu" : " from the application menu")
+              << '\n';
+});
+
+application.SetMainMenu(menu);
+```
+
+Assigning a menu validates the whole tree first, and an invalid tree throws `std::invalid_argument` before the current menu changes: every item except a separator needs a unique identifier and a title, a separator cannot have a role or a shortcut, container roles require a top-level submenu, and a shortcut needs a key. To check a tree without applying it, call `menu.Validate()`: it throws the same `std::invalid_argument` and never touches native state. Command identifiers are assigned by the wrapper, so `MenuItemInvokedEventArgs::itemId` is the identifier given to the command item.
+
+Roles such as `Cut` or `Quit` are executed by the platform and do not raise `MenuItemInvoked`. Menus are supported on Windows, macOS and Linux. A menu the native layer refuses surfaces as `std::runtime_error`.
 
 ### Exception model
 
@@ -512,6 +550,7 @@ The native runtime is resolved from the PhotinoX.Native package and copied next 
 
 - Visual Studio 2022 or later with C++ desktop tools
 - Microsoft Edge WebView2 Runtime
+- a window and message-loop thread that is not initialized as MTA (the library takes the apartment itself, so no `CoInitializeEx` call is required)
 
 ### Linux
 
