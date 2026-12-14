@@ -238,9 +238,6 @@ int main()
         std::thread shutdownWorker;
         std::atomic<bool> checksRunning{ false };
 
-        application
-            .SetNotificationsEnabled(false);
-
         window
             .SetTitle("PhotinoX Runtime Diagnostics")
             .SetSize(960, 640)

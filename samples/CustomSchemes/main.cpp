@@ -91,7 +91,6 @@ int main(int argc, char* argv[])
         Window window(application);
 
         application
-            .SetNotificationsEnabled(false)
             .SetShutdownMode(ShutdownMode::OnMainWindowClose);
 
         const std::filesystem::path executableDirectory =

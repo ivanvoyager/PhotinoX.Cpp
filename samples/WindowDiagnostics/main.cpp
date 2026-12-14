@@ -537,8 +537,6 @@ int main()
         Application application;
         DiagnosticWindow mainWindow(application);
 
-        application.SetNotificationsEnabled(false);
-
         mainWindow.GetWindow()
             .SetTitle("PhotinoX Window Diagnostics")
             .SetSize(1200, 820)

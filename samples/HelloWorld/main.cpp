@@ -75,7 +75,6 @@ int main()
         application
             .SetName("PhotinoX HelloWorld")
             .SetShutdownMode(ShutdownMode::OnMainWindowClose)
-            .SetNotificationsEnabled(false)
             .RegisterStartupHandler([&application]
             {
                     std::cout << "Startup handler: " << application.Name() << '\n';

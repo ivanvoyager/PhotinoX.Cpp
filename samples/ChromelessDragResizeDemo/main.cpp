@@ -69,7 +69,6 @@ int main()
         Window window(application);
 
         application
-            .SetNotificationsEnabled(false)
             .SetShutdownMode(ShutdownMode::OnMainWindowClose);
 
         window

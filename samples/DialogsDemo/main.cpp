@@ -46,7 +46,6 @@ int main()
         Window window(application);
 
         application
-            .SetNotificationsEnabled(false)
             .SetShutdownMode(ShutdownMode::OnMainWindowClose);
 
         const std::vector<FileDialogFilter> openFilters

@@ -149,7 +149,7 @@ namespace photinox
 
         std::exception_ptr callbackException;
         std::atomic_bool isRunning = false;
-        std::atomic_bool notificationsEnabled = true;
+        std::atomic_bool notificationsEnabled = false;
 
         struct NotificationState final
         {

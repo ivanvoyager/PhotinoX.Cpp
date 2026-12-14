@@ -52,8 +52,7 @@ int main()
         JoiningThread startupThread;
 
         application
-            .SetShutdownMode(ShutdownMode::OnMainWindowClose)
-            .SetNotificationsEnabled(false);
+            .SetShutdownMode(ShutdownMode::OnMainWindowClose);
 
         splashWindow
             .SetTitle("PhotinoX")

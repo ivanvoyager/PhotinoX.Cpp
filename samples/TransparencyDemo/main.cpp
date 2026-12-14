@@ -13,9 +13,6 @@ int main()
         Application application;
         Window window(application);
 
-        application
-            .SetNotificationsEnabled(false);
-
         window
             .SetTitle("Transparency Demo")
             .SetChromeless(true)
