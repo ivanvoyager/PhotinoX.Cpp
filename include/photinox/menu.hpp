@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <utility>
@@ -7,6 +8,11 @@
 
 namespace photinox
 {
+    namespace detail
+    {
+        class MenuAccess;
+    }
+
     enum class MenuItemType : int
     {
         Command = 0,
@@ -45,11 +51,19 @@ namespace photinox
         ZoomIn = 19,
         ZoomOut = 20,
         ResetZoom = 21,
+        MaximizeWindow = 22,
 
         AppMenu = 100,
         WindowMenu = 101,
         HelpMenu = 102,
     };
+
+    // Role classification comes from the native role metadata, loaded once per process. Invalid
+    // role values return false and are not known to the native library.
+    [[nodiscard]] bool IsRoleKnown(MenuItemRole role);
+    [[nodiscard]] bool IsRoleSupported(MenuItemRole role);
+    [[nodiscard]] bool IsRoleContainer(MenuItemRole role);
+    [[nodiscard]] bool IsRoleFramework(MenuItemRole role);
 
     // Primary is Command on macOS and Control on Windows and Linux.
     enum class MenuShortcutModifiers : int
@@ -108,6 +122,12 @@ namespace photinox
             return *this;
         }
 
+        MenuItem& SetText(std::string text)
+        {
+            text_ = std::move(text);
+            return *this;
+        }
+
         [[nodiscard]] const std::optional<MenuShortcut>& Shortcut() const noexcept { return shortcut_; }
         MenuItem& SetShortcut(std::optional<MenuShortcut> shortcut)
         {
@@ -119,6 +139,8 @@ namespace photinox
         MenuItem& AddItem(MenuItem item);
 
     private:
+        friend class Menu;
+
         MenuItem(std::string id, std::string text, MenuItemType type, MenuItemRole role, std::optional<MenuShortcut> shortcut);
 
         std::string id_;
@@ -142,12 +164,28 @@ namespace photinox
 
         [[nodiscard]] const std::vector<MenuItem>& Items() const noexcept { return items_; }
 
-        // Throws std::invalid_argument when the tree is structurally invalid, without touching
-        // native state, so a tree can be checked before it is assigned. SetMainMenu and SetMenu
-        // validate the same way before applying it.
+        // Finds an item by its identifier on any level of the tree. The pointer stays valid while
+        // the menu is not changed; nullptr when no item with this identifier exists. An empty
+        // identifier never matches, because separators use the empty identifier.
+        [[nodiscard]] const MenuItem* FindItem(const std::string& id) const noexcept;
+
+        // Throws std::invalid_argument when the tree is structurally invalid, without applying or
+        // changing the native menu, so a tree can be checked before it is assigned. SetMainMenu
+        // and SetMenu validate the same way before applying it.
         void Validate() const;
 
     private:
+        friend class Application;
+        friend class Window;
+        friend class detail::MenuAccess;
+
+        [[nodiscard]] MenuItem* FindItemMutable(const std::string& id) noexcept;
+        static const MenuItem* FindItem(const std::vector<MenuItem>& items, const std::string& id) noexcept;
+        static MenuItem* FindItemMutable(std::vector<MenuItem>& items, const std::string& id) noexcept;
+
+        // Generation of the tree in command identifiers, or 0 until the tree is first serialized for
+        // application. Assigned once and stays the same across repeated applications.
+        mutable std::int32_t generation_ = 0;
         std::vector<MenuItem> items_;
     };
 } // namespace photinox

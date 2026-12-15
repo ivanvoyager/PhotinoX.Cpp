@@ -216,6 +216,13 @@ namespace photinox
         Window& SetMenu(const Menu& menu);
         Window& ClearMenu();
 
+        // Runtime state of an applied item, addressed by its identifier. Before the native window
+        // exists the model is updated only; afterwards the native menu is updated first and the
+        // model follows.
+        Window& SetMenuItemEnabled(std::string_view id, bool enabled);
+        Window& SetMenuItemChecked(std::string_view id, bool checked);
+        Window& SetMenuItemText(std::string_view id, std::string_view text);
+
         // Native window API
 
         [[nodiscard]] void* WindowHandle() const;

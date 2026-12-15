@@ -16,6 +16,7 @@
 #include <cassert>
 #include <climits>
 #include <cstdint>
+#include <cstdio>
 #include <deque>
 #include <exception>
 #include <optional>
@@ -49,6 +50,15 @@ namespace photinox
         {
             return value ? value : "";
         }
+
+#ifndef NDEBUG
+        void LogUnknownMenuCommand(std::int32_t commandId, const void* window) noexcept
+        {
+            std::fprintf(stderr,
+                         "PhotinoX: menu command %d does not belong to the menu applied to window %p or to the application.\n",
+                         static_cast<int>(commandId), window);
+        }
+#endif
 
         void ValidateRuntimeInfo(const native::RuntimeInfo& info)
         {
@@ -177,7 +187,7 @@ namespace photinox
 
             detail::SerializeMenu(value, items, strings, commandIds);
 
-            if (!library.ApplicationSetMainMenu(items.empty() ? nullptr : items.data(), static_cast<int>(items.size())))
+            if (!library.SetMenu(nullptr, items.empty() ? nullptr : items.data(), static_cast<int>(items.size())))
                 throw std::runtime_error("The native layer rejected the application menu.");
 
             mainMenu = value;
@@ -186,7 +196,7 @@ namespace photinox
 
         void ClearMainMenu()
         {
-            if (!library.ApplicationSetMainMenu(nullptr, 0))
+            if (!library.SetMenu(nullptr, nullptr, 0))
                 throw std::runtime_error("The native layer rejected the application menu.");
 
             mainMenu.reset();
@@ -705,6 +715,121 @@ namespace photinox
         return *this;
     }
 
+    Application& Application::SetMenuItemEnabled(std::string_view id, bool enabled)
+    {
+        ThrowIfShuttingDown("the main menu");
+        const std::string itemId(id);
+
+        if (!impl_->mainMenu)
+            throw std::logic_error("The application has no menu.");
+
+        if (!IsRunning())
+        {
+            MenuItem* item = impl_->mainMenu->FindItemMutable(itemId);
+            if (!item)
+                throw std::invalid_argument("The menu has no item with the identifier '" + itemId + "'.");
+
+            item->SetEnabled(enabled);
+            return *this;
+        }
+
+        GetDispatcher().Invoke([this, itemId, enabled]
+        {
+            MenuItem* item = impl_->mainMenu ? impl_->mainMenu->FindItemMutable(itemId) : nullptr;
+            if (!item)
+                throw std::invalid_argument("The menu has no item with the identifier '" + itemId + "'.");
+
+            const auto commandId = detail::FindCommandId(impl_->mainMenuCommandIds, itemId);
+            if (!commandId)
+                throw std::logic_error("The menu item '" + itemId + "' is not applied.");
+
+            if (!impl_->library.SetMenuItemEnabled(nullptr, *commandId, enabled))
+                throw std::runtime_error("The native layer rejected the enabled state of the menu item.");
+
+            item->SetEnabled(enabled);
+        });
+
+        return *this;
+    }
+
+    Application& Application::SetMenuItemChecked(std::string_view id, bool checked)
+    {
+        ThrowIfShuttingDown("the main menu");
+        const std::string itemId(id);
+
+        if (!impl_->mainMenu)
+            throw std::logic_error("The application has no menu.");
+
+        if (!IsRunning())
+        {
+            MenuItem* item = impl_->mainMenu->FindItemMutable(itemId);
+            if (!item)
+                throw std::invalid_argument("The menu has no item with the identifier '" + itemId + "'.");
+
+            item->SetChecked(checked);
+            return *this;
+        }
+
+        GetDispatcher().Invoke([this, itemId, checked]
+        {
+            MenuItem* item = impl_->mainMenu ? impl_->mainMenu->FindItemMutable(itemId) : nullptr;
+            if (!item)
+                throw std::invalid_argument("The menu has no item with the identifier '" + itemId + "'.");
+
+            const auto commandId = detail::FindCommandId(impl_->mainMenuCommandIds, itemId);
+            if (!commandId)
+                throw std::logic_error("The menu item '" + itemId + "' is not applied.");
+
+            if (!impl_->library.SetMenuItemChecked(nullptr, *commandId, checked))
+                throw std::runtime_error("The native layer rejected the checked state of the menu item.");
+
+            item->SetChecked(checked);
+        });
+
+        return *this;
+    }
+
+    Application& Application::SetMenuItemText(std::string_view id, std::string_view text)
+    {
+        ThrowIfShuttingDown("the main menu");
+        if (text.empty())
+            throw std::invalid_argument("A menu item requires a title.");
+
+        const std::string itemId(id);
+        const std::string value(text);
+
+        if (!impl_->mainMenu)
+            throw std::logic_error("The application has no menu.");
+
+        if (!IsRunning())
+        {
+            MenuItem* item = impl_->mainMenu->FindItemMutable(itemId);
+            if (!item)
+                throw std::invalid_argument("The menu has no item with the identifier '" + itemId + "'.");
+
+            item->SetText(value);
+            return *this;
+        }
+
+        GetDispatcher().Invoke([this, itemId, value]
+        {
+            MenuItem* item = impl_->mainMenu ? impl_->mainMenu->FindItemMutable(itemId) : nullptr;
+            if (!item)
+                throw std::invalid_argument("The menu has no item with the identifier '" + itemId + "'.");
+
+            const auto commandId = detail::FindCommandId(impl_->mainMenuCommandIds, itemId);
+            if (!commandId)
+                throw std::logic_error("The menu item '" + itemId + "' is not applied.");
+
+            if (!impl_->library.SetMenuItemText(nullptr, *commandId, value.c_str()))
+                throw std::runtime_error("The native layer rejected the text of the menu item.");
+
+            item->SetText(value);
+        });
+
+        return *this;
+    }
+
     // WebView2 runtime
 
     void Application::SetWebView2RuntimePath(std::string_view path)
@@ -851,7 +976,7 @@ namespace photinox
 
             EnsureApartment();
 
-            impl_->library.ApplicationSetMenuItemInvokedCallback(&Application::Impl::MenuItemInvokedCallback, this);
+            impl_->library.SetMenuItemInvokedCallback(&Application::Impl::MenuItemInvokedCallback, this);
 
             if (impl_->mainMenu)
             {
@@ -891,7 +1016,7 @@ namespace photinox
             auto params = impl_->CreateInitParams(this);
             const int exitCode = impl_->library.ApplicationRun(&params);
 
-            impl_->library.ApplicationSetMenuItemInvokedCallback(nullptr, nullptr);
+            impl_->library.SetMenuItemInvokedCallback(nullptr, nullptr);
             impl_->ClearNotificationStates();
 
             assert(impl_->windows->Empty());
@@ -907,7 +1032,7 @@ namespace photinox
         catch (...)
         {
             impl_->ClearNotificationStates();
-            impl_->library.ApplicationSetMenuItemInvokedCallback(nullptr, nullptr);
+            impl_->library.SetMenuItemInvokedCallback(nullptr, nullptr);
             impl_->mainWindow.store(nullptr, std::memory_order_release);
             impl_->isRunning.store(false, std::memory_order_release);
             throw;
@@ -1223,7 +1348,12 @@ namespace photinox
                 const auto iterator = impl_->mainMenuCommandIds.find(commandId);
 
                 if (iterator == impl_->mainMenuCommandIds.end())
+                {
+#ifndef NDEBUG
+                    LogUnknownMenuCommand(commandId, windowState);
+#endif
                     return;
+                }
 
                 args.itemId = iterator->second;
             }
@@ -1233,7 +1363,12 @@ namespace photinox
             const auto iterator = impl_->mainMenuCommandIds.find(commandId);
 
             if (iterator == impl_->mainMenuCommandIds.end())
+            {
+#ifndef NDEBUG
+                LogUnknownMenuCommand(commandId, windowState);
+#endif
                 return;
+            }
 
             args.itemId = iterator->second;
         }

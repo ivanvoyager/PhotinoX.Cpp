@@ -15,6 +15,15 @@ namespace photinox::native
         Submenu = 2,
     };
 
+    enum class MenuItemRoleFlags : std::uint32_t
+    {
+        None = 0,
+        Known = 1u << 0,
+        Supported = 1u << 1,
+        Container = 1u << 2,
+        Framework = 1u << 3,
+    };
+
     struct MenuItemInitParams final
     {
         static constexpr std::int32_t NativeAbiVersion = 1;
@@ -37,7 +46,7 @@ namespace photinox::native
 
     // Same order as the native contract: command id, then the window that reported it (nullptr
     // for the main menu), then the subscription state. The state is what
-    // Library::ApplicationSetMenuItemInvokedCallback passes to the export and gets back as the
+    // Library::SetMenuItemInvokedCallback passes to the export and gets back as the
     // last argument of every invocation.
     using MenuItemInvokedCallback = void (*)(std::int32_t commandId, void* windowState, void* state);
 } // namespace photinox::native

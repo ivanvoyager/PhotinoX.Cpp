@@ -124,9 +124,11 @@ option(
 
 if(PHOTINOX_BUILD_SAMPLES)
     add_subdirectory(samples/ChromelessDragResizeDemo)
+    add_subdirectory(samples/ChromelessMenuDemo)
     add_subdirectory(samples/CustomSchemes)
     add_subdirectory(samples/DialogsDemo)
     add_subdirectory(samples/HelloWorld)
+    add_subdirectory(samples/MenuDemo)
     add_subdirectory(samples/NavigationPolicyDemo)
     add_subdirectory(samples/NotificationDiagnostics)
     add_subdirectory(samples/RuntimeDiagnostics)

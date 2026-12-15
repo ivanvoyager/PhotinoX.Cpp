@@ -53,10 +53,14 @@ namespace photinox::native
         [[nodiscard]] bool ApplicationGetNotificationsEnabled() const noexcept;
         void ApplicationSetNotificationsEnabled(bool enabled) const noexcept;
 
-        //menu
-        [[nodiscard]] bool ApplicationSetMainMenu(const MenuItemInitParams* items, int count) const;
-        [[nodiscard]] bool WindowSetMenu(void* instance, const MenuItemInitParams* items, int count) const;
-        void ApplicationSetMenuItemInvokedCallback(MenuItemInvokedCallback callback, void* state) const noexcept;
+        //menu: a null instance selects the application menu, a non-null one selects that window
+        [[nodiscard]] bool IsMenuItemRoleSupported(std::int32_t role) const noexcept;
+        [[nodiscard]] bool GetMenuItemRoleFlags(const std::int32_t* roles, int roleCount, std::uint32_t* flags) const noexcept;
+        [[nodiscard]] bool SetMenu(void* instance, const MenuItemInitParams* items, int count) const;
+        [[nodiscard]] bool SetMenuItemEnabled(void* instance, std::int32_t commandId, bool enabled) const;
+        [[nodiscard]] bool SetMenuItemChecked(void* instance, std::int32_t commandId, bool checked) const;
+        [[nodiscard]] bool SetMenuItemText(void* instance, std::int32_t commandId, Utf8String text) const;
+        void SetMenuItemInvokedCallback(MenuItemInvokedCallback callback, void* state) const noexcept;
 
         //window
         [[nodiscard]] void* WindowCreate(WindowInitParams* initParams) const;
@@ -237,9 +241,13 @@ namespace photinox::native
         void (*applicationGetNotificationsEnabled_)(bool*) = nullptr;
         void (*applicationSetNotificationsEnabled_)(bool) = nullptr;
         //menu
-        bool (*applicationSetMainMenu_)(const MenuItemInitParams*, int) = nullptr;
-        bool (*windowSetMenu_)(void*, const MenuItemInitParams*, int) = nullptr;
-        void (*applicationSetMenuItemInvokedCallback_)(MenuItemInvokedCallback, void*) = nullptr;
+        bool (*isMenuItemRoleSupported_)(std::int32_t) = nullptr;
+        bool (*getMenuItemRoleFlags_)(const std::int32_t*, int, std::uint32_t*) = nullptr;
+        bool (*setMenu_)(void*, const MenuItemInitParams*, int) = nullptr;
+        bool (*setMenuItemEnabled_)(void*, std::int32_t, bool) = nullptr;
+        bool (*setMenuItemChecked_)(void*, std::int32_t, bool) = nullptr;
+        bool (*setMenuItemText_)(void*, std::int32_t, Utf8String) = nullptr;
+        void (*setMenuItemInvokedCallback_)(MenuItemInvokedCallback, void*) = nullptr;
         //window
         void* (*windowCreate_)(WindowInitParams*) = nullptr;
         bool (*windowShow_)(void*) = nullptr;
