@@ -415,7 +415,7 @@ namespace photinox
 
             detail::SerializeMenu(value, items, strings, commandIds);
 
-            if (!NativeLibrary().WindowSetMenu(nativeInstance, items.empty() ? nullptr : items.data(), static_cast<int>(items.size())))
+            if (!NativeLibrary().SetMenu(nativeInstance, items.empty() ? nullptr : items.data(), static_cast<int>(items.size())))
                 throw std::runtime_error("The native layer rejected the window menu.");
 
             menu = value;
@@ -424,7 +424,7 @@ namespace photinox
 
         void ClearMenu()
         {
-            if (!NativeLibrary().WindowSetMenu(nativeInstance, nullptr, 0))
+            if (!NativeLibrary().SetMenu(nativeInstance, nullptr, 0))
                 throw std::runtime_error("The native layer rejected the window menu.");
 
             menu.reset();
@@ -2557,6 +2557,121 @@ namespace photinox
         GetDispatcher().Invoke([this]
         {
             impl_->ClearMenu();
+        });
+
+        return *this;
+    }
+
+    Window& Window::SetMenuItemEnabled(std::string_view id, bool enabled)
+    {
+        impl_->ThrowIfClosed("SetMenuItemEnabled");
+        const std::string itemId(id);
+
+        if (!impl_->menu)
+            throw std::logic_error("The window has no menu.");
+
+        if (!impl_->nativeInstance || impl_->isInitializing)
+        {
+            MenuItem* item = impl_->menu->FindItemMutable(itemId);
+            if (!item)
+                throw std::invalid_argument("The menu has no item with the identifier '" + itemId + "'.");
+
+            item->SetEnabled(enabled);
+            return *this;
+        }
+
+        GetDispatcher().Invoke([this, itemId, enabled]
+        {
+            MenuItem* item = impl_->menu ? impl_->menu->FindItemMutable(itemId) : nullptr;
+            if (!item)
+                throw std::invalid_argument("The menu has no item with the identifier '" + itemId + "'.");
+
+            const auto commandId = detail::FindCommandId(impl_->menuCommandIds, itemId);
+            if (!commandId)
+                throw std::logic_error("The menu item '" + itemId + "' is not applied.");
+
+            if (!impl_->NativeLibrary().SetMenuItemEnabled(impl_->nativeInstance, *commandId, enabled))
+                throw std::runtime_error("The native layer rejected the enabled state of the menu item.");
+
+            item->SetEnabled(enabled);
+        });
+
+        return *this;
+    }
+
+    Window& Window::SetMenuItemChecked(std::string_view id, bool checked)
+    {
+        impl_->ThrowIfClosed("SetMenuItemChecked");
+        const std::string itemId(id);
+
+        if (!impl_->menu)
+            throw std::logic_error("The window has no menu.");
+
+        if (!impl_->nativeInstance || impl_->isInitializing)
+        {
+            MenuItem* item = impl_->menu->FindItemMutable(itemId);
+            if (!item)
+                throw std::invalid_argument("The menu has no item with the identifier '" + itemId + "'.");
+
+            item->SetChecked(checked);
+            return *this;
+        }
+
+        GetDispatcher().Invoke([this, itemId, checked]
+        {
+            MenuItem* item = impl_->menu ? impl_->menu->FindItemMutable(itemId) : nullptr;
+            if (!item)
+                throw std::invalid_argument("The menu has no item with the identifier '" + itemId + "'.");
+
+            const auto commandId = detail::FindCommandId(impl_->menuCommandIds, itemId);
+            if (!commandId)
+                throw std::logic_error("The menu item '" + itemId + "' is not applied.");
+
+            if (!impl_->NativeLibrary().SetMenuItemChecked(impl_->nativeInstance, *commandId, checked))
+                throw std::runtime_error("The native layer rejected the checked state of the menu item.");
+
+            item->SetChecked(checked);
+        });
+
+        return *this;
+    }
+
+    Window& Window::SetMenuItemText(std::string_view id, std::string_view text)
+    {
+        impl_->ThrowIfClosed("SetMenuItemText");
+        if (text.empty())
+            throw std::invalid_argument("A menu item requires a title.");
+
+        const std::string itemId(id);
+        const std::string value(text);
+
+        if (!impl_->menu)
+            throw std::logic_error("The window has no menu.");
+
+        if (!impl_->nativeInstance || impl_->isInitializing)
+        {
+            MenuItem* item = impl_->menu->FindItemMutable(itemId);
+            if (!item)
+                throw std::invalid_argument("The menu has no item with the identifier '" + itemId + "'.");
+
+            item->SetText(value);
+            return *this;
+        }
+
+        GetDispatcher().Invoke([this, itemId, value]
+        {
+            MenuItem* item = impl_->menu ? impl_->menu->FindItemMutable(itemId) : nullptr;
+            if (!item)
+                throw std::invalid_argument("The menu has no item with the identifier '" + itemId + "'.");
+
+            const auto commandId = detail::FindCommandId(impl_->menuCommandIds, itemId);
+            if (!commandId)
+                throw std::logic_error("The menu item '" + itemId + "' is not applied.");
+
+            if (!impl_->NativeLibrary().SetMenuItemText(impl_->nativeInstance, *commandId, value.c_str()))
+                throw std::runtime_error("The native layer rejected the text of the menu item.");
+
+            item->SetText(value);
         });
 
         return *this;

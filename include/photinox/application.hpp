@@ -64,6 +64,12 @@ namespace photinox
         Application& SetMainMenu(const Menu& menu);
         Application& ClearMainMenu();
 
+        // Runtime state of an applied item, addressed by its identifier. Before Run the model is
+        // updated only; after Run the native menu is updated first and the model follows.
+        Application& SetMenuItemEnabled(std::string_view id, bool enabled);
+        Application& SetMenuItemChecked(std::string_view id, bool checked);
+        Application& SetMenuItemText(std::string_view id, std::string_view text);
+
         // WebView2 runtime
 
         static void SetWebView2RuntimePath(std::string_view path);

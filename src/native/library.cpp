@@ -124,9 +124,13 @@ namespace photinox::native
             applicationSetNotificationsEnabled_ = LoadExport<decltype(applicationSetNotificationsEnabled_)>("PhotinoApplication_SetNotificationsEnabled");
 
             //menu
-            applicationSetMainMenu_ = LoadExport<decltype(applicationSetMainMenu_)>("PhotinoApplication_SetMainMenu");
-            windowSetMenu_ = LoadExport<decltype(windowSetMenu_)>("PhotinoWindow_SetMenu");
-            applicationSetMenuItemInvokedCallback_ = LoadExport<decltype(applicationSetMenuItemInvokedCallback_)>("PhotinoApplication_SetMenuItemInvokedCallback");
+            isMenuItemRoleSupported_ = LoadExport<decltype(isMenuItemRoleSupported_)>("Photino_IsMenuItemRoleSupported");
+            getMenuItemRoleFlags_ = LoadExport<decltype(getMenuItemRoleFlags_)>("Photino_GetMenuItemRoleFlags");
+            setMenu_ = LoadExport<decltype(setMenu_)>("Photino_SetMenu");
+            setMenuItemEnabled_ = LoadExport<decltype(setMenuItemEnabled_)>("Photino_SetMenuItemEnabled");
+            setMenuItemChecked_ = LoadExport<decltype(setMenuItemChecked_)>("Photino_SetMenuItemChecked");
+            setMenuItemText_ = LoadExport<decltype(setMenuItemText_)>("Photino_SetMenuItemText");
+            setMenuItemInvokedCallback_ = LoadExport<decltype(setMenuItemInvokedCallback_)>("Photino_SetMenuItemInvokedCallback");
 
             //window
             windowCreate_ = LoadExport<decltype(windowCreate_)>("Photino_ctor");
@@ -368,19 +372,39 @@ namespace photinox::native
 
     //menu
 
-    bool Library::ApplicationSetMainMenu(const MenuItemInitParams* items, int count) const
+    bool Library::IsMenuItemRoleSupported(std::int32_t role) const noexcept
     {
-        return applicationSetMainMenu_(items, count);
+        return isMenuItemRoleSupported_(role);
     }
 
-    bool Library::WindowSetMenu(void* instance, const MenuItemInitParams* items, int count) const
+    bool Library::GetMenuItemRoleFlags(const std::int32_t* roles, int roleCount, std::uint32_t* flags) const noexcept
     {
-        return windowSetMenu_(instance, items, count);
+        return getMenuItemRoleFlags_(roles, roleCount, flags);
     }
 
-    void Library::ApplicationSetMenuItemInvokedCallback(MenuItemInvokedCallback callback, void* state) const noexcept
+    bool Library::SetMenu(void* instance, const MenuItemInitParams* items, int count) const
     {
-        applicationSetMenuItemInvokedCallback_(callback, state);
+        return setMenu_(instance, items, count);
+    }
+
+    bool Library::SetMenuItemEnabled(void* instance, std::int32_t commandId, bool enabled) const
+    {
+        return setMenuItemEnabled_(instance, commandId, enabled);
+    }
+
+    bool Library::SetMenuItemChecked(void* instance, std::int32_t commandId, bool checked) const
+    {
+        return setMenuItemChecked_(instance, commandId, checked);
+    }
+
+    bool Library::SetMenuItemText(void* instance, std::int32_t commandId, Utf8String text) const
+    {
+        return setMenuItemText_(instance, commandId, text);
+    }
+
+    void Library::SetMenuItemInvokedCallback(MenuItemInvokedCallback callback, void* state) const noexcept
+    {
+        setMenuItemInvokedCallback_(callback, state);
     }
 
     //window

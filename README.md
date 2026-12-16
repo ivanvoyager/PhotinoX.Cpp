@@ -342,9 +342,26 @@ application.RegisterMenuItemInvokedHandler([](const MenuItemInvokedEventArgs& ar
 application.SetMainMenu(menu);
 ```
 
-Assigning a menu validates the whole tree first, and an invalid tree throws `std::invalid_argument` before the current menu changes: every item except a separator needs a unique identifier and a title, a separator cannot have a role or a shortcut, container roles require a top-level submenu, and a shortcut needs a key. To check a tree without applying it, call `menu.Validate()`: it throws the same `std::invalid_argument` and never touches native state. Command identifiers are assigned by the wrapper, so `MenuItemInvokedEventArgs::itemId` is the identifier given to the command item.
+Assigning a menu validates the whole tree first, and an invalid tree throws `std::invalid_argument` before the current menu changes: every item except a separator needs a unique identifier and a title, a separator cannot have a role or a shortcut, container roles require a top-level submenu, and a shortcut needs a key. To check a tree without applying it, call `menu.Validate()`: it throws the same `std::invalid_argument` and never changes the native menu. Command identifiers are assigned by the wrapper, so `MenuItemInvokedEventArgs::itemId` is the identifier given to the command item.
 
 Roles such as `Cut` or `Quit` are executed by the platform and do not raise `MenuItemInvoked`. Menus are supported on Windows, macOS and Linux. A menu the native layer refuses surfaces as `std::runtime_error`. On macOS a shortcut may collide with the standard application menu: Command+H is Hide and Command+Q is Quit, and AppKit clears the duplicate on the custom item, so avoid these combinations — the example above uses Shift for that reason.
+
+### Menu runtime state
+
+After a menu is applied, change an item's state by identifier through `Application::SetMenuItemEnabled/Checked/Text` or `Window::SetMenuItemEnabled/Checked/Text`. Before `Run` for the application menu, or before the native window exists for a window menu, the call updates only the model; afterwards the native menu is updated first and the model follows. A missing menu throws `std::logic_error`, an unknown identifier throws `std::invalid_argument`, an item that is not applied throws `std::logic_error`, empty text throws `std::invalid_argument`, and a native refusal surfaces as `std::runtime_error`.
+
+`Menu` is a value type: there is no `Freeze`, and `MenuItem::SetEnabled`, `SetChecked`, `SetText` and `SetShortcut` belong to building an unapplied model. After application, change only `Enabled`, `Checked` and `Text` through the application or window setters; to change the structure or a shortcut, build and apply a new `Menu`. `Menu::FindItem(id)` returns a `const MenuItem*` that stays valid while the menu is not replaced; an empty identifier never matches, and `nullptr` means not found. `IsRoleKnown(role)`, `IsRoleSupported(role)`, `IsRoleContainer(role)` and `IsRoleFramework(role)` mirror the managed role properties; the role metadata is loaded from the native library once per process. State is shared by every host of the tree, a partial update across several hosts is not rolled back, and a menu has at most 4095 command items.
+
+```cpp
+application.SetMainMenu(menu);
+
+if (const Menu* applied = application.MainMenu(); applied && applied->FindItem("hello"))
+{
+    application.SetMenuItemEnabled("hello", false);
+    application.SetMenuItemChecked("hello", true);
+    application.SetMenuItemText("hello", "Hello again");
+}
+```
 
 ### Exception model
 
@@ -595,8 +612,10 @@ cmake --build build/release --config Release
 
 - [HelloWorld](https://github.com/ivanvoyager/PhotinoX.Cpp/tree/main/samples/HelloWorld) demonstrates application lifetime, window events, WebView messaging, and window collection access.
 - [ChromelessDragResizeDemo](https://github.com/ivanvoyager/PhotinoX.Cpp/tree/main/samples/ChromelessDragResizeDemo) demonstrates a custom title bar with native window dragging and resizing.
+- [ChromelessMenuDemo](https://github.com/ivanvoyager/PhotinoX.Cpp/tree/main/samples/ChromelessMenuDemo) demonstrates a native window menu on a chromeless window with a custom title bar.
 - [CustomSchemes](https://github.com/ivanvoyager/PhotinoX.Cpp/tree/main/samples/CustomSchemes) serves local HTML, CSS, JavaScript, and JSON through a custom URI scheme.
 - [DialogsDemo](https://github.com/ivanvoyager/PhotinoX.Cpp/tree/main/samples/DialogsDemo) demonstrates native file, folder, save, and message dialogs.
+- [MenuDemo](https://github.com/ivanvoyager/PhotinoX.Cpp/tree/main/samples/MenuDemo) demonstrates application menus, per-window menu overrides, roles, runtime state, and role capability checks.
 - [NavigationPolicyDemo](https://github.com/ivanvoyager/PhotinoX.Cpp/tree/main/samples/NavigationPolicyDemo) demonstrates navigation interception and external browser handling.
 - [NotificationDiagnostics](https://github.com/ivanvoyager/PhotinoX.Cpp/tree/main/samples/NotificationDiagnostics) exercises native notifications, notification events, and application shutdown handling.
 - [RuntimeDiagnostics](https://github.com/ivanvoyager/PhotinoX.Cpp/tree/main/samples/RuntimeDiagnostics) displays native runtime, WebView engine, and platform-specific runtime information.

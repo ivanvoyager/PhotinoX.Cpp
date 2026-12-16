@@ -1,8 +1,9 @@
 #include "menu.internal.hpp"
 
+#include <atomic>
 #include <cctype>
 #include <cstddef>
-#include <limits>
+#include <cstdint>
 #include <stdexcept>
 #include <unordered_set>
 
@@ -21,9 +22,22 @@ namespace photinox::detail
             return true;
         }
 
-        bool IsContainerRole(MenuItemRole role) noexcept
+        constexpr std::int32_t MaxCommandsPerMenu = 4095;
+        constexpr std::int32_t GenerationCount = 15;
+
+        std::atomic<std::int32_t> g_nextGeneration{0};
+
+        // Hands out the next tree generation in the cyclic range 1..15. One counter for the whole
+        // process keeps the command identifiers of different trees apart under one application.
+        std::int32_t NextGeneration() noexcept
         {
-            return role == MenuItemRole::AppMenu || role == MenuItemRole::WindowMenu || role == MenuItemRole::HelpMenu;
+            std::int32_t current = g_nextGeneration.load(std::memory_order_relaxed);
+            for (;;)
+            {
+                const std::int32_t next = current >= GenerationCount ? 1 : current + 1;
+                if (g_nextGeneration.compare_exchange_weak(current, next, std::memory_order_relaxed))
+                    return next;
+            }
         }
 
         // The whole tree is validated before a single native field is filled, so an invalid menu
@@ -34,8 +48,9 @@ namespace photinox::detail
         public:
             Serializer(std::vector<native::MenuItemInitParams>* items,
                        std::deque<std::string>* strings,
-                       std::unordered_map<std::int32_t, std::string>* commandIds) noexcept
-                : items_(items), strings_(strings), commandIds_(commandIds)
+                       std::unordered_map<std::int32_t, std::string>* commandIds,
+                       std::int32_t generation) noexcept
+                : items_(items), strings_(strings), commandIds_(commandIds), generation_(generation)
             {
             }
 
@@ -66,7 +81,7 @@ namespace photinox::detail
                     if (IsBlank(item.Text()))
                         throw std::invalid_argument("The menu item '" + item.Id() + "' requires a title.");
 
-                    if (IsContainerRole(item.Role()))
+                    if (photinox::IsRoleContainer(item.Role()))
                     {
                         if (item.Type() != MenuItemType::Submenu || parentIndex != -1)
                             throw std::invalid_argument("The container role of '" + item.Id() + "' requires a top-level submenu.");
@@ -81,10 +96,11 @@ namespace photinox::detail
                         throw std::invalid_argument("The shortcut of '" + item.Id() + "' requires a key.");
                     }
 
-                    if (commandIdCount_ >= std::numeric_limits<unsigned short>::max())
+                    if (commandIdCount_ >= MaxCommandsPerMenu)
                         throw std::invalid_argument("The menu contains too many items.");
 
-                    const auto commandId = static_cast<std::int32_t>(++commandIdCount_);
+                    const auto index = ++commandIdCount_;
+                    const auto commandId = (generation_ << 12) | index;
                     if (commandIds_)
                         commandIds_->emplace(commandId, item.Id());
 
@@ -135,14 +151,31 @@ namespace photinox::detail
             std::deque<std::string>* strings_;
             std::unordered_map<std::int32_t, std::string>* commandIds_;
             std::unordered_set<std::string> identifiers_;
-            std::size_t commandIdCount_ = 0;
+            std::int32_t generation_;
+            std::int32_t commandIdCount_ = 0;
             std::int32_t nodeCount_ = 0;
         };
     } // namespace
 
+    std::int32_t MenuAccess::Generation(const Menu& menu) noexcept
+    {
+        return menu.generation_;
+    }
+
+    void MenuAccess::SetGeneration(const Menu& menu, std::int32_t generation)
+    {
+        if (generation < 1 || generation > GenerationCount)
+            throw std::invalid_argument("Generation must be in 1..15.");
+
+        if (menu.generation_ != 0)
+            throw std::logic_error("Generation is assigned once, at the first application.");
+
+        menu.generation_ = generation;
+    }
+
     void ValidateMenu(const Menu& menu)
     {
-        Serializer serializer(nullptr, nullptr, nullptr);
+        Serializer serializer(nullptr, nullptr, nullptr, 0);
         serializer.AddItems(menu.Items(), -1);
     }
 
@@ -151,7 +184,26 @@ namespace photinox::detail
                        std::deque<std::string>& strings,
                        std::unordered_map<std::int32_t, std::string>& commandIds)
     {
-        Serializer serializer(&items, &strings, &commandIds);
+        std::int32_t generation = MenuAccess::Generation(menu);
+        if (generation == 0)
+        {
+            generation = NextGeneration();
+            MenuAccess::SetGeneration(menu, generation);
+        }
+
+        Serializer serializer(&items, &strings, &commandIds, generation);
         serializer.AddItems(menu.Items(), -1);
+    }
+
+    std::optional<std::int32_t> FindCommandId(const std::unordered_map<std::int32_t, std::string>& commandIds,
+                                              std::string_view itemId) noexcept
+    {
+        for (const auto& [commandId, id] : commandIds)
+        {
+            if (id == itemId)
+                return commandId;
+        }
+
+        return std::nullopt;
     }
 } // namespace photinox::detail
