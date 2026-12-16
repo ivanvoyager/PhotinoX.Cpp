@@ -2586,6 +2586,9 @@ namespace photinox
             if (!item)
                 throw std::invalid_argument("The menu has no item with the identifier '" + itemId + "'.");
 
+            if (IsRoleContainer(item->Role()))
+                throw std::logic_error("The state of the container role '" + itemId + "' cannot be changed.");
+
             const auto commandId = detail::FindCommandId(impl_->menuCommandIds, itemId);
             if (!commandId)
                 throw std::logic_error("The menu item '" + itemId + "' is not applied.");
@@ -2622,6 +2625,9 @@ namespace photinox
             MenuItem* item = impl_->menu ? impl_->menu->FindItemMutable(itemId) : nullptr;
             if (!item)
                 throw std::invalid_argument("The menu has no item with the identifier '" + itemId + "'.");
+
+            if (IsRoleContainer(item->Role()))
+                throw std::logic_error("The state of the container role '" + itemId + "' cannot be changed.");
 
             const auto commandId = detail::FindCommandId(impl_->menuCommandIds, itemId);
             if (!commandId)
@@ -2663,6 +2669,9 @@ namespace photinox
             MenuItem* item = impl_->menu ? impl_->menu->FindItemMutable(itemId) : nullptr;
             if (!item)
                 throw std::invalid_argument("The menu has no item with the identifier '" + itemId + "'.");
+
+            if (IsRoleContainer(item->Role()))
+                throw std::logic_error("The state of the container role '" + itemId + "' cannot be changed.");
 
             const auto commandId = detail::FindCommandId(impl_->menuCommandIds, itemId);
             if (!commandId)
