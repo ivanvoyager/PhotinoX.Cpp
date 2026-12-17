@@ -27,6 +27,9 @@ namespace photinox::detail
     // Throws when the tree is invalid, so a setter never leaves the previous menu half-replaced.
     void ValidateMenu(const Menu& menu);
 
+    // Container roles are part of the menu structure; their state cannot change after application.
+    void ThrowIfContainerRoleStateChange(const MenuItem& item);
+
     // Validates the tree and fills the flat native array. Identifiers are copied into Strings,
     // whose elements keep stable addresses, and CommandIds maps the assigned identifiers back
     // to the item identifiers reported by MenuItemInvoked.

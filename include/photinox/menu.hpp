@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -137,6 +138,10 @@ namespace photinox
 
         [[nodiscard]] const std::vector<MenuItem>& Items() const noexcept { return items_; }
         MenuItem& AddItem(MenuItem item);
+        MenuItem& AddCommand(std::string id, std::string text, MenuItemRole role = MenuItemRole::None, std::optional<MenuShortcut> shortcut = std::nullopt);
+        MenuItem& AddSubmenu(MenuItem submenu);
+        MenuItem& AddSeparator();
+        MenuItem& AddRange(std::span<const MenuItem> items);
 
     private:
         friend class Menu;
@@ -161,6 +166,7 @@ namespace photinox
         Menu& AddCommand(std::string id, std::string text, MenuItemRole role = MenuItemRole::None, std::optional<MenuShortcut> shortcut = std::nullopt);
         Menu& AddSubmenu(MenuItem submenu);
         Menu& AddSeparator();
+        Menu& AddRange(std::span<const MenuItem> items);
 
         [[nodiscard]] const std::vector<MenuItem>& Items() const noexcept { return items_; }
 

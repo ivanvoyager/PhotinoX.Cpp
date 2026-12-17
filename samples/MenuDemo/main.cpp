@@ -76,83 +76,81 @@ namespace
             constexpr auto shift = MenuShortcutModifiers::Shift;
 
             MenuItem file = MenuItem::Submenu("file", "File");
-            file.AddItem(MenuItem::Command(
-                std::string(NewWindowId),
-                "New Window",
-                MenuItemRole::None,
-                MenuShortcut{"N", primary}));
-            file.AddItem(MenuItem::Command(
-                std::string(NewWindowOwnMenuId),
-                "New Window with Own Menu",
-                MenuItemRole::None,
-                MenuShortcut{"N", primary | shift}));
-            file.AddItem(MenuItem::Separator());
-            file.AddItem(MenuItem::Command(
-                std::string(SayHelloId),
-                "Say hello",
-                MenuItemRole::None,
-                MenuShortcut{"H", primary | shift}));
-            file.AddItem(MenuItem::Separator());
-            file.AddItem(MenuItem::Command("quit", "Quit", MenuItemRole::Quit));
+            file
+                .AddCommand(
+                    std::string(NewWindowId),
+                    "New Window",
+                    MenuItemRole::None,
+                    MenuShortcut{"N", primary})
+                .AddCommand(
+                    std::string(NewWindowOwnMenuId),
+                    "New Window with Own Menu",
+                    MenuItemRole::None,
+                    MenuShortcut{"N", primary | shift})
+                .AddSeparator()
+                .AddCommand(
+                    std::string(SayHelloId),
+                    "Say hello",
+                    MenuItemRole::None,
+                    MenuShortcut{"H", primary | shift})
+                .AddSeparator()
+                .AddCommand("quit", "Quit", MenuItemRole::Quit);
 
             MenuItem edit = MenuItem::Submenu("edit", "Edit");
-            edit.AddItem(MenuItem::Command("edit-undo", RoleText("Undo", MenuItemRole::Undo), MenuItemRole::Undo));
-            edit.AddItem(MenuItem::Command("edit-redo", RoleText("Redo", MenuItemRole::Redo), MenuItemRole::Redo));
-            edit.AddItem(MenuItem::Separator());
-            edit.AddItem(MenuItem::Command("edit-cut", RoleText("Cut", MenuItemRole::Cut), MenuItemRole::Cut));
-            edit.AddItem(MenuItem::Command("edit-copy", RoleText("Copy", MenuItemRole::Copy), MenuItemRole::Copy));
-            edit.AddItem(MenuItem::Command("edit-paste", RoleText("Paste", MenuItemRole::Paste), MenuItemRole::Paste));
-            edit.AddItem(MenuItem::Command("edit-delete", RoleText("Delete", MenuItemRole::Delete), MenuItemRole::Delete));
-            edit.AddItem(MenuItem::Command("edit-select-all", RoleText("Select All", MenuItemRole::SelectAll), MenuItemRole::SelectAll));
+            edit
+                .AddCommand("edit-undo", RoleText("Undo", MenuItemRole::Undo), MenuItemRole::Undo)
+                .AddCommand("edit-redo", RoleText("Redo", MenuItemRole::Redo), MenuItemRole::Redo)
+                .AddSeparator()
+                .AddCommand("edit-cut", RoleText("Cut", MenuItemRole::Cut), MenuItemRole::Cut)
+                .AddCommand("edit-copy", RoleText("Copy", MenuItemRole::Copy), MenuItemRole::Copy)
+                .AddCommand("edit-paste", RoleText("Paste", MenuItemRole::Paste), MenuItemRole::Paste)
+                .AddCommand("edit-delete", RoleText("Delete", MenuItemRole::Delete), MenuItemRole::Delete)
+                .AddCommand("edit-select-all", RoleText("Select All", MenuItemRole::SelectAll), MenuItemRole::SelectAll);
 
             MenuItem view = MenuItem::Submenu("view", "View");
-            view.AddItem(MenuItem::Command("reload", "Reload", MenuItemRole::Reload));
-            view.AddItem(MenuItem::Command("dev-tools", RoleText("Open DevTools", MenuItemRole::OpenDevTools), MenuItemRole::OpenDevTools));
-            view.AddItem(MenuItem::Separator());
-            view.AddItem(MenuItem::Command("zoom-in", "Zoom In", MenuItemRole::ZoomIn));
-            view.AddItem(MenuItem::Command("zoom-out", "Zoom Out", MenuItemRole::ZoomOut));
-            view.AddItem(MenuItem::Command("reset-zoom", "Reset Zoom", MenuItemRole::ResetZoom));
-            view.AddItem(MenuItem::Separator());
-            view.AddItem(MenuItem::Command("toggle-fullscreen", "Toggle Full Screen", MenuItemRole::ToggleFullScreen));
-            view.AddItem(MenuItem::Separator());
-
-            MenuItem details = MenuItem::Command(std::string(DetailsPanelId), "Details Panel");
-            details.SetChecked(true);
-            view.AddItem(std::move(details));
+            view
+                .AddCommand("reload", "Reload", MenuItemRole::Reload)
+                .AddCommand("dev-tools", RoleText("Open DevTools", MenuItemRole::OpenDevTools), MenuItemRole::OpenDevTools)
+                .AddSeparator()
+                .AddCommand("zoom-in", "Zoom In", MenuItemRole::ZoomIn)
+                .AddCommand("zoom-out", "Zoom Out", MenuItemRole::ZoomOut)
+                .AddCommand("reset-zoom", "Reset Zoom", MenuItemRole::ResetZoom)
+                .AddSeparator()
+                .AddCommand("toggle-fullscreen", "Toggle Full Screen", MenuItemRole::ToggleFullScreen)
+                .AddSeparator()
+                .AddItem(MenuItem::Command(std::string(DetailsPanelId), "Details Panel").SetChecked(true));
 
             MenuItem window = MenuItem::Submenu("window-menu", "Window", MenuItemRole::WindowMenu);
-            MenuItem closeChild = MenuItem::Command(std::string(CloseChildId), "Close Child Window");
-            closeChild.SetEnabled(false);
-            window.AddItem(std::move(closeChild));
-            window.AddItem(MenuItem::Separator());
-            window.AddItem(MenuItem::Command("window-minimize", "Minimize Window", MenuItemRole::MinimizeWindow));
-            window.AddItem(MenuItem::Command("window-maximize", "Maximize Window", MenuItemRole::MaximizeWindow));
-            window.AddItem(MenuItem::Command("window-close", "Close Window", MenuItemRole::CloseWindow));
+            window
+                .AddItem(MenuItem::Command(std::string(CloseChildId), "Close Child Window").SetEnabled(false))
+                .AddSeparator()
+                .AddCommand("window-minimize", "Minimize Window", MenuItemRole::MinimizeWindow)
+                .AddCommand("window-maximize", "Maximize Window", MenuItemRole::MaximizeWindow)
+                .AddCommand("window-close", "Close Window", MenuItemRole::CloseWindow);
 
             MenuItem help = MenuItem::Submenu("help-menu", "Help", MenuItemRole::HelpMenu);
-            help.AddItem(MenuItem::Command("about", "About PhotinoX Menu Demo", MenuItemRole::About));
-            help.AddItem(MenuItem::Command(std::string(DemoInfoId), "Demo Info"));
+            help
+                .AddCommand("about", "About PhotinoX Menu Demo", MenuItemRole::About)
+                .AddCommand(std::string(DemoInfoId), "Demo Info");
 
-            Menu menu;
-            menu.AddSubmenu(std::move(file));
-            menu.AddSubmenu(std::move(edit));
-            menu.AddSubmenu(std::move(view));
-            menu.AddSubmenu(std::move(window));
-            menu.AddSubmenu(std::move(help));
-            return menu;
+            return Menu()
+                .AddSubmenu(std::move(file))
+                .AddSubmenu(std::move(edit))
+                .AddSubmenu(std::move(view))
+                .AddSubmenu(std::move(window))
+                .AddSubmenu(std::move(help));
         }
 
         static Menu BuildOwnMenu()
         {
             MenuItem section = MenuItem::Submenu("this-window", "This Window", MenuItemRole::WindowMenu);
-            section.AddItem(MenuItem::Command(std::string(OwnSayHelloId), "Say Hello (own menu)"));
-            section.AddItem(MenuItem::Separator());
-            section.AddItem(MenuItem::Command("own-close", "Close Window", MenuItemRole::CloseWindow));
-            section.AddItem(MenuItem::Command("own-reset-zoom", "Reset Zoom", MenuItemRole::ResetZoom));
+            section
+                .AddCommand(std::string(OwnSayHelloId), "Say Hello (own menu)")
+                .AddSeparator()
+                .AddCommand("own-close", "Close Window", MenuItemRole::CloseWindow)
+                .AddCommand("own-reset-zoom", "Reset Zoom", MenuItemRole::ResetZoom);
 
-            Menu menu;
-            menu.AddSubmenu(std::move(section));
-            return menu;
+            return Menu().AddSubmenu(std::move(section));
         }
 
         void ConfigureWindow(Window& window, int windowId, bool isMain, bool hasOwnMenu, std::string title)

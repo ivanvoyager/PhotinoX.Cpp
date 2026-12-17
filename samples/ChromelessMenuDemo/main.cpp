@@ -81,35 +81,33 @@ namespace
         static Menu BuildMenu()
         {
             MenuItem file = MenuItem::Submenu("file", "File");
-            file.AddItem(MenuItem::Command(
-                std::string(SayHelloId),
-                "Say Hello",
-                MenuItemRole::None,
-                MenuShortcut{"H", MenuShortcutModifiers::Primary | MenuShortcutModifiers::Shift}));
-            file.AddItem(MenuItem::Separator());
-            file.AddItem(MenuItem::Command("quit", "Quit", MenuItemRole::Quit));
+            file
+                .AddCommand(
+                    std::string(SayHelloId),
+                    "Say Hello",
+                    MenuItemRole::None,
+                    MenuShortcut{"H", MenuShortcutModifiers::Primary | MenuShortcutModifiers::Shift})
+                .AddSeparator()
+                .AddCommand("quit", "Quit", MenuItemRole::Quit);
 
             MenuItem view = MenuItem::Submenu("view", "View");
-            view.AddItem(MenuItem::Command("reload", "Reload", MenuItemRole::Reload));
-            view.AddItem(MenuItem::Command("dev-tools", "Open DevTools", MenuItemRole::OpenDevTools));
-            view.AddItem(MenuItem::Separator());
-            view.AddItem(MenuItem::Command("zoom-in", "Zoom In", MenuItemRole::ZoomIn));
-            view.AddItem(MenuItem::Command("zoom-out", "Zoom Out", MenuItemRole::ZoomOut));
-            view.AddItem(MenuItem::Command("reset-zoom", "Reset Zoom", MenuItemRole::ResetZoom));
-            view.AddItem(MenuItem::Separator());
-
-            MenuItem showStatus = MenuItem::Command(std::string(ShowStatusId), "Show Status");
-            showStatus.SetChecked(true);
-            view.AddItem(std::move(showStatus));
+            view
+                .AddCommand("reload", "Reload", MenuItemRole::Reload)
+                .AddCommand("dev-tools", "Open DevTools", MenuItemRole::OpenDevTools)
+                .AddSeparator()
+                .AddCommand("zoom-in", "Zoom In", MenuItemRole::ZoomIn)
+                .AddCommand("zoom-out", "Zoom Out", MenuItemRole::ZoomOut)
+                .AddCommand("reset-zoom", "Reset Zoom", MenuItemRole::ResetZoom)
+                .AddSeparator()
+                .AddItem(MenuItem::Command(std::string(ShowStatusId), "Show Status").SetChecked(true));
 
             MenuItem help = MenuItem::Submenu("help-menu", "Help", MenuItemRole::HelpMenu);
-            help.AddItem(MenuItem::Command("about", "About PhotinoX Chromeless Menu Demo", MenuItemRole::About));
+            help.AddCommand("about", "About PhotinoX Chromeless Menu Demo", MenuItemRole::About);
 
-            Menu menu;
-            menu.AddSubmenu(std::move(file));
-            menu.AddSubmenu(std::move(view));
-            menu.AddSubmenu(std::move(help));
-            return menu;
+            return Menu()
+                .AddSubmenu(std::move(file))
+                .AddSubmenu(std::move(view))
+                .AddSubmenu(std::move(help));
         }
 
         void OnMenuItemInvoked(const MenuItemInvokedEventArgs& args)

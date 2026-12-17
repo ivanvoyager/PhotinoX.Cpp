@@ -179,6 +179,12 @@ namespace photinox::detail
         serializer.AddItems(menu.Items(), -1);
     }
 
+    void ThrowIfContainerRoleStateChange(const MenuItem& item)
+    {
+        if (IsRoleContainer(item.Role()))
+            throw std::logic_error("The state of the container role '" + item.Id() + "' cannot be changed.");
+    }
+
     void SerializeMenu(const Menu& menu,
                        std::vector<native::MenuItemInitParams>& items,
                        std::deque<std::string>& strings,

@@ -177,6 +177,32 @@ namespace photinox
         return *this;
     }
 
+    MenuItem& MenuItem::AddCommand(std::string id, std::string text, MenuItemRole role, std::optional<MenuShortcut> shortcut)
+    {
+        return AddItem(MenuItem::Command(std::move(id), std::move(text), role, std::move(shortcut)));
+    }
+
+    MenuItem& MenuItem::AddSubmenu(MenuItem submenu)
+    {
+        if (submenu.Type() != MenuItemType::Submenu)
+            throw std::invalid_argument("Only a submenu can be added as a submenu.");
+
+        return AddItem(std::move(submenu));
+    }
+
+    MenuItem& MenuItem::AddSeparator()
+    {
+        return AddItem(MenuItem::Separator());
+    }
+
+    MenuItem& MenuItem::AddRange(std::span<const MenuItem> items)
+    {
+        for (const MenuItem& item : items)
+            AddItem(item);
+
+        return *this;
+    }
+
     Menu& Menu::AddItem(MenuItem item)
     {
         items_.push_back(std::move(item));
@@ -205,6 +231,14 @@ namespace photinox
     {
         items_.push_back(MenuItem::Separator());
         generation_ = 0;
+        return *this;
+    }
+
+    Menu& Menu::AddRange(std::span<const MenuItem> items)
+    {
+        for (const MenuItem& item : items)
+            AddItem(item);
+
         return *this;
     }
 } // namespace photinox
