@@ -24,6 +24,9 @@ namespace photinox::internal
 
     private:
         std::thread::id threadId_;
+#ifdef _WIN32
+        // Set when Initialize() takes the COM single-threaded apartment; guards CoUninitialize().
         bool taken_ = false;
+#endif
     };
 }
