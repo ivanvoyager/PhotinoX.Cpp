@@ -193,6 +193,8 @@ namespace photinox
         }
         catch (...)
         {
+            if (invokeState->dispatcher)
+                invokeState->dispatcher->OnUnhandledException(std::current_exception());
         }
     }
 
@@ -311,8 +313,17 @@ namespace photinox
             impl_->rejectedInvocations.fetch_add(1, std::memory_order_relaxed);
 
             if (state->onDiscard)
-                state->onDiscard(std::make_exception_ptr(
-                    std::runtime_error("Failed to schedule the callback on the dispatcher thread.")));
+            {
+                try
+                {
+                    state->onDiscard(std::make_exception_ptr(
+                        std::runtime_error("Failed to schedule the callback on the dispatcher thread.")));
+                }
+                catch (...)
+                {
+                    OnUnhandledException(std::current_exception());
+                }
+            }
 
             return false;
         }
