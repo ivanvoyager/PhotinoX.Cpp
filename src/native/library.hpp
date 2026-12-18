@@ -46,6 +46,7 @@ namespace photinox::native
         [[nodiscard]] bool ApplicationIsRunning() const noexcept;
         [[nodiscard]] bool ApplicationIsShuttingDown() const noexcept;
         [[nodiscard]] bool ApplicationCheckAccess() const noexcept;
+        [[nodiscard]] bool ApplicationIsMainThread() const noexcept;
         [[nodiscard]] bool ApplicationInvoke(InvokeStateCallback callback, void* state) const;
         [[nodiscard]] bool ApplicationBeginInvoke(InvokeStateCallback callback, ReleaseStateCallback release, void* state) const noexcept;
         //notifications
@@ -234,6 +235,7 @@ namespace photinox::native
         bool (*applicationIsRunning_)() = nullptr;
         bool (*applicationIsShuttingDown_)() = nullptr;
         bool (*applicationCheckAccess_)() = nullptr;
+        bool (*applicationIsMainThread_)() = nullptr;
         bool (*applicationInvoke_)(InvokeStateCallback, void*) = nullptr;
         bool (*applicationBeginInvoke_)(InvokeStateCallback, ReleaseStateCallback, void*) = nullptr;
         //notifications

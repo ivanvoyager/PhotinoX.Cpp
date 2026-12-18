@@ -3008,6 +3008,13 @@ namespace photinox
         if (impl_->isCreating)
             throw std::logic_error("The window is already being created.");
 
+        if (!impl_->application.IsMainThread())
+        {
+            throw std::runtime_error(Platform::IsMacOS
+                ? "A Photino window must be initialized on the main thread on macOS."
+                : "A Photino window must be initialized on the main thread on Linux.");
+        }
+
         if constexpr (Platform::IsWindows)
         {
             if (!impl_->NativeLibrary().EnsureWebView2RuntimeAvailable())

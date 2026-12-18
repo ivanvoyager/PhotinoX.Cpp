@@ -115,6 +115,7 @@ namespace photinox::native
             applicationIsRunning_ = LoadExport<decltype(applicationIsRunning_)>("PhotinoApplication_IsRunning");
             applicationIsShuttingDown_ = LoadExport<decltype(applicationIsShuttingDown_)>("PhotinoApplication_IsShuttingDown");
             applicationCheckAccess_ = LoadExport<decltype(applicationCheckAccess_)>("PhotinoApplication_CheckAccess");
+            applicationIsMainThread_ = LoadExport<decltype(applicationIsMainThread_)>("PhotinoApplication_IsMainThread");
             applicationInvoke_ = LoadExport<decltype(applicationInvoke_)>("PhotinoApplication_Invoke");
             applicationBeginInvoke_ = LoadExport<decltype(applicationBeginInvoke_)>("PhotinoApplication_BeginInvoke");
 
@@ -339,6 +340,11 @@ namespace photinox::native
     bool Library::ApplicationCheckAccess() const noexcept
     {
         return applicationCheckAccess_();
+    }
+
+    bool Library::ApplicationIsMainThread() const noexcept
+    {
+        return applicationIsMainThread_();
     }
 
     bool Library::ApplicationInvoke(InvokeStateCallback callback, void* state) const

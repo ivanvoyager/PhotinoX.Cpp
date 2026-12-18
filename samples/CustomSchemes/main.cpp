@@ -102,7 +102,7 @@ int main(int argc, char* argv[])
 
         window
             .SetTitle("PhotinoX Custom Schemes")
-            .SetSize(900, 700)
+            .SetSize(700, 560)
             .Center()
             .RegisterCustomSchemeHandler(
                 "app",

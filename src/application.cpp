@@ -924,6 +924,15 @@ namespace photinox
             throw std::logic_error("Cannot change " + std::string(memberName) + " while the application is shutting down.");
     }
 
+    bool Application::IsMainThread() const noexcept
+    {
+        // Windows has no process-main-thread requirement: Run() can use an STA thread.
+        if constexpr (Platform::IsWindows)
+            return true;
+        else
+            return impl_->library.ApplicationIsMainThread();
+    }
+
     void Application::EnsureApartment()
     {
         if (!impl_->apartment)
@@ -976,6 +985,13 @@ namespace photinox
 
         try
         {
+            if (!IsMainThread())
+            {
+                throw std::runtime_error(Platform::IsMacOS
+                    ? "Application::Run must be called on the main thread on macOS."
+                    : "Application::Run must be called on the main thread on Linux.");
+            }
+
             // The loop must run on the thread that hosts the windows: the apartment is taken on that
             // thread and cannot be moved afterwards, so the check comes before the apartment.
             GetDispatcher().VerifyAccessToCreateWindow();

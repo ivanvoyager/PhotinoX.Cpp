@@ -93,8 +93,9 @@ namespace photinox
         // Run / shutdown
 
         // Runs the message loop until shutdown and returns the exit code. The calling thread hosts
-        // the windows: on Windows it must own a single-threaded apartment, the thread is verified
-        // before any window is created, and the apartment is taken for the application lifetime.
+        // the windows: on macOS and Linux it must be the process main thread; on Windows it must own
+        // a single-threaded apartment. The thread is verified before any window is created, and the
+        // apartment is taken for the application lifetime.
         [[nodiscard]] int Run(Window* mainWindow = nullptr);
 
         void Shutdown(int exitCode = 0, bool force = false) const noexcept;
@@ -151,6 +152,9 @@ namespace photinox
         // Internals
 
         [[nodiscard]] native::Library& NativeLibrary() const noexcept;
+
+        // Verifies the platform thread requirement for Run and initial window creation.
+        [[nodiscard]] bool IsMainThread() const noexcept;
 
         // Takes the thread apartment that hosts the windows, once per application.
         void EnsureApartment();
