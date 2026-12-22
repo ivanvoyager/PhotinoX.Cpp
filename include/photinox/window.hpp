@@ -140,6 +140,13 @@ namespace photinox
 
         Window& Load(std::string_view path);
 
+        [[nodiscard]] bool CanGoBack() const;
+        [[nodiscard]] bool CanGoForward() const;
+        void GoBack();
+        void GoForward();
+
+        [[nodiscard]] std::string CurrentUrl() const;
+
         [[nodiscard]] bool ContextMenuEnabled() const;
         Window& SetContextMenuEnabled(bool enabled);
 

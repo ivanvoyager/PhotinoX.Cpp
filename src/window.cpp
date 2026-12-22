@@ -2016,6 +2016,67 @@ namespace photinox
         return *this;
     }
 
+    // History navigation and current URL
+
+    bool Window::CanGoBack() const
+    {
+        if (!impl_->nativeInstance)
+            return false;
+
+        return GetDispatcher().Invoke([this]
+        {
+            return impl_->NativeLibrary().WindowCanGoBack(impl_->nativeInstance);
+        });
+    }
+
+    bool Window::CanGoForward() const
+    {
+        if (!impl_->nativeInstance)
+            return false;
+
+        return GetDispatcher().Invoke([this]
+        {
+            return impl_->NativeLibrary().WindowCanGoForward(impl_->nativeInstance);
+        });
+    }
+
+    void Window::GoBack()
+    {
+        impl_->ThrowIfClosed("GoBack");
+
+        if (!impl_->nativeInstance)
+            return;
+
+        GetDispatcher().Invoke([this]
+        {
+            impl_->NativeLibrary().WindowGoBack(impl_->nativeInstance);
+        });
+    }
+
+    void Window::GoForward()
+    {
+        impl_->ThrowIfClosed("GoForward");
+
+        if (!impl_->nativeInstance)
+            return;
+
+        GetDispatcher().Invoke([this]
+        {
+            impl_->NativeLibrary().WindowGoForward(impl_->nativeInstance);
+        });
+    }
+
+    std::string Window::CurrentUrl() const
+    {
+        if (!impl_->nativeInstance)
+            return {};
+
+        return GetDispatcher().Invoke([this]
+        {
+            return impl_->NativeLibrary().WindowGetCurrentUrl(impl_->nativeInstance);
+        });
+    }
+
     // ContextMenuEnabled
 
     bool Window::ContextMenuEnabled() const
