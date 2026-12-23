@@ -194,6 +194,11 @@ namespace photinox::native
             //browser
             windowNavigateToString_ = LoadExport<decltype(windowNavigateToString_)>("Photino_NavigateToString");
             windowNavigateToUrl_ = LoadExport<decltype(windowNavigateToUrl_)>("Photino_NavigateToUrl");
+            windowCanGoBack_ = LoadExport<decltype(windowCanGoBack_)>("Photino_CanGoBack");
+            windowCanGoForward_ = LoadExport<decltype(windowCanGoForward_)>("Photino_CanGoForward");
+            windowGoBack_ = LoadExport<decltype(windowGoBack_)>("Photino_GoBack");
+            windowGoForward_ = LoadExport<decltype(windowGoForward_)>("Photino_GoForward");
+            windowGetCurrentUrl_ = LoadExport<decltype(windowGetCurrentUrl_)>("Photino_GetCurrentUrl");
             windowSendWebMessage_ = LoadExport<decltype(windowSendWebMessage_)>("Photino_SendWebMessage");
             windowAddCustomSchemeName_ = LoadExport<decltype(windowAddCustomSchemeName_)>("Photino_AddCustomSchemeName");
 
@@ -689,6 +694,46 @@ namespace photinox::native
     void Library::WindowNavigateToUrl(void* instance, Utf8String url) const noexcept
     {
         windowNavigateToUrl_(instance, url);
+    }
+
+    bool Library::WindowCanGoBack(void* instance) const noexcept
+    {
+        return windowCanGoBack_(instance);
+    }
+
+    bool Library::WindowCanGoForward(void* instance) const noexcept
+    {
+        return windowCanGoForward_(instance);
+    }
+
+    void Library::WindowGoBack(void* instance) const noexcept
+    {
+        windowGoBack_(instance);
+    }
+
+    void Library::WindowGoForward(void* instance) const noexcept
+    {
+        windowGoForward_(instance);
+    }
+
+    std::string Library::WindowGetCurrentUrl(void* instance) const
+    {
+        char* value = windowGetCurrentUrl_(instance);
+
+        if (!value)
+            return {};
+
+        try
+        {
+            std::string result(value);
+            FreeString(value);
+            return result;
+        }
+        catch (...)
+        {
+            FreeString(value);
+            throw;
+        }
     }
 
     void Library::WindowSendWebMessage(void* instance, Utf8String message) const noexcept

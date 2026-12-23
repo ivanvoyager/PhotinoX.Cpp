@@ -134,6 +134,8 @@ Callback exceptions from queued synchronous calls are rethrown on the calling th
 
 `RegisterWebViewAttachFailedHandler(...)` reports attach failure, and `WebViewAttachErrorCode()` keeps the reported code after the native window is gone. Only the Windows backend reports this: attaching is asynchronous and no content event follows a failure; macOS and Linux create the WebView synchronously and abort the process on failure.
 
+`CanGoBack()`, `CanGoForward()`, `GoBack()`, `GoForward()` and `CurrentUrl()` expose the WebView's navigation history and current URL; mouse Back/Forward side buttons navigate the same history on Windows, macOS and Linux. Lifecycle and synchronization details are described in [ARCHITECTURE.md](https://github.com/ivanvoyager/PhotinoX.Cpp/blob/main/ARCHITECTURE.md#navigation-custom-schemes-and-dialogs).
+
 ```cpp
 Window window(application);
 
@@ -520,6 +522,7 @@ cmake --build build/release --config Release
 - [CustomSchemes](https://github.com/ivanvoyager/PhotinoX.Cpp/tree/main/samples/CustomSchemes) serves local HTML, CSS, JavaScript, and JSON through a custom URI scheme.
 - [DialogsDemo](https://github.com/ivanvoyager/PhotinoX.Cpp/tree/main/samples/DialogsDemo) demonstrates native file, folder, save, and message dialogs.
 - [MenuDemo](https://github.com/ivanvoyager/PhotinoX.Cpp/tree/main/samples/MenuDemo) demonstrates application menus, per-window overrides, roles, runtime state, and capability checks.
+- [NavigationHistorySmoke](https://github.com/ivanvoyager/PhotinoX.Cpp/tree/main/samples/NavigationHistorySmoke) demonstrates the navigation history API, current URL reporting, SPA history changes, and mouse Back/Forward side buttons.
 - [NavigationPolicyDemo](https://github.com/ivanvoyager/PhotinoX.Cpp/tree/main/samples/NavigationPolicyDemo) demonstrates navigation interception and external browser handling.
 - [NotificationDiagnostics](https://github.com/ivanvoyager/PhotinoX.Cpp/tree/main/samples/NotificationDiagnostics) exercises native notifications, notification events, and application shutdown handling.
 - [RuntimeDiagnostics](https://github.com/ivanvoyager/PhotinoX.Cpp/tree/main/samples/RuntimeDiagnostics) displays native runtime, WebView engine, and platform-specific runtime information.
