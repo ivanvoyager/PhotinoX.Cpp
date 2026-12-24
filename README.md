@@ -352,7 +352,7 @@ include(FetchContent)
 FetchContent_Declare(
     PhotinoXCpp
     GIT_REPOSITORY https://github.com/ivanvoyager/PhotinoX.Cpp.git
-    GIT_TAG v5.8.0
+    GIT_TAG v5.9.0
 )
 
 FetchContent_MakeAvailable(PhotinoXCpp)
