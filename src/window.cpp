@@ -2358,6 +2358,8 @@ namespace photinox
     {
         impl_->ThrowIfClosed("SetZoom");
 
+        zoom = std::clamp(zoom, 25, 500);
+
         if (!impl_->nativeInstance)
         {
             impl_->zoom = zoom;
