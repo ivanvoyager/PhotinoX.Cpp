@@ -32,6 +32,7 @@ namespace photinox::native
     using ContentLoadingCallback = void (*)(Utf8String uri, void* state);
     using ContentLoadedCallback = void (*)(Utf8String uri, void* state);
     using WebViewAttachFailedCallback = void (*)(int errorCode, void* state);
+    using ZoomChangedCallback = void (*)(int zoom, void* state);
 
     struct WindowInitCallbacks
     {
@@ -54,13 +55,14 @@ namespace photinox::native
         ContentLoadingCallback contentLoadingHandler;
         ContentLoadedCallback contentLoadedHandler;
         WebViewAttachFailedCallback webViewAttachFailedHandler;
+        ZoomChangedCallback zoomChangedHandler;
 
         // Passed to every handler above as its last argument.
         void* callbackState;
     };
 
     static_assert(std::is_standard_layout_v<WindowInitCallbacks>);
-    static_assert(sizeof(WindowInitCallbacks) == 160);
+    static_assert(sizeof(WindowInitCallbacks) == 168);
 
     struct WindowInitOptions
     {
@@ -149,7 +151,7 @@ namespace photinox::native
 
     struct WindowInitParams
     {
-        static constexpr int NativeAbiVersion = 10;
+        static constexpr int NativeAbiVersion = 11;
 
         int size;
         int abiVersion;
@@ -166,10 +168,10 @@ namespace photinox::native
     static_assert(std::is_standard_layout_v<WindowInitParams>);
 
     static_assert(offsetof(WindowInitParams, callbacks) == 16);
-    static_assert(offsetof(WindowInitParams, window) == 176);
-    static_assert(offsetof(WindowInitParams, linuxChromeless) == 200);
-    static_assert(offsetof(WindowInitParams, geometry) == 220);
-    static_assert(offsetof(WindowInitParams, browser) == 264);
+    static_assert(offsetof(WindowInitParams, window) == 184);
+    static_assert(offsetof(WindowInitParams, linuxChromeless) == 208);
+    static_assert(offsetof(WindowInitParams, geometry) == 228);
+    static_assert(offsetof(WindowInitParams, browser) == 272);
 
-    static_assert(sizeof(WindowInitParams) == 456);
+    static_assert(sizeof(WindowInitParams) == 464);
 }

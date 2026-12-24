@@ -377,6 +377,10 @@ namespace photinox
         [[nodiscard]] EventToken SubscribeWebViewAttachFailedHandler(WebViewAttachFailedHandler handler);
         bool UnsubscribeWebViewAttachFailedHandler(EventToken token);
 
+        Window& RegisterZoomChangedHandler(ZoomChangedHandler handler);
+        [[nodiscard]] EventToken SubscribeZoomChangedHandler(ZoomChangedHandler handler);
+        bool UnsubscribeZoomChangedHandler(EventToken token);
+
         // Custom schemes
 
         Window& RegisterCustomSchemeHandler(std::string_view scheme, CustomSchemeHandler handler);

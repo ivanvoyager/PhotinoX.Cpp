@@ -117,6 +117,12 @@ namespace photinox
         int errorCode;
     };
 
+    struct ZoomChangedEventArgs
+    {
+        // Current browser zoom in percent (25..500), rounded like Window::Zoom().
+        int zoom;
+    };
+
     struct MenuItemInvokedEventArgs
     {
         // Identifier of the command item; the window is nullptr for the application menu.

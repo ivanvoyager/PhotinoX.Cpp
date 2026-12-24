@@ -134,6 +134,8 @@ Callback exceptions from queued synchronous calls are rethrown on the calling th
 
 `RegisterWebViewAttachFailedHandler(...)` reports attach failure, and `WebViewAttachErrorCode()` keeps the reported code after the native window is gone. Only the Windows backend reports this: attaching is asynchronous and no content event follows a failure; macOS and Linux create the WebView synchronously and abort the process on failure.
 
+`RegisterZoomChangedHandler(...)` reports browser zoom changes (percent 25..500, rounded like `Zoom()`) from user input, the page and `SetZoom(...)`; the startup zoom is not reported. `ZoomEnabled()`/`SetZoomEnabled(...)` gate user zoom: Windows reloads the page to apply the setting from the next top-level navigation, macOS gates trackpad pinch (which changes `pageZoom`), and Linux stores the value only. `Zoom()`/`SetZoom(...)` work regardless of `ZoomEnabled`.
+
 `CanGoBack()`, `CanGoForward()`, `GoBack()`, `GoForward()` and `CurrentUrl()` expose the WebView's navigation history and current URL; mouse Back/Forward side buttons navigate the same history on Windows, macOS and Linux. Lifecycle and synchronization details are described in [ARCHITECTURE.md](https://github.com/ivanvoyager/PhotinoX.Cpp/blob/main/ARCHITECTURE.md#navigation-custom-schemes-and-dialogs).
 
 ```cpp
