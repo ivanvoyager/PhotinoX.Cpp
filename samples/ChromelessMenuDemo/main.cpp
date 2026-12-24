@@ -95,9 +95,9 @@ namespace
                 .AddCommand("reload", "Reload", MenuItemRole::Reload)
                 .AddCommand("dev-tools", "Open DevTools", MenuItemRole::OpenDevTools)
                 .AddSeparator()
-                .AddCommand("zoom-in", "Zoom In", MenuItemRole::ZoomIn)
-                .AddCommand("zoom-out", "Zoom Out", MenuItemRole::ZoomOut)
-                .AddCommand("reset-zoom", "Reset Zoom", MenuItemRole::ResetZoom)
+                .AddCommand("zoom-in", "Zoom In", MenuItemRole::ZoomIn, MenuShortcut{"=", MenuShortcutModifiers::Primary})
+                .AddCommand("zoom-out", "Zoom Out", MenuItemRole::ZoomOut, MenuShortcut{"-", MenuShortcutModifiers::Primary})
+                .AddCommand("reset-zoom", "Reset Zoom", MenuItemRole::ResetZoom, MenuShortcut{"0", MenuShortcutModifiers::Primary})
                 .AddSeparator()
                 .AddItem(MenuItem::Command(std::string(ShowStatusId), "Show Status").SetChecked(true));
 

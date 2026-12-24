@@ -24,6 +24,9 @@ namespace
     constexpr std::string_view SayHelloId = "say-hello";
     constexpr std::string_view DemoInfoId = "demo-info";
     constexpr std::string_view OwnSayHelloId = "own-say-hello";
+    constexpr std::string_view SetZoom75Id = "set-zoom-75";
+    constexpr std::string_view SetZoom150Id = "set-zoom-150";
+    constexpr std::string_view ZoomEnabledId = "zoom-enabled";
 
     std::string RoleText(std::string text, MenuItemRole role)
     {
@@ -70,7 +73,7 @@ namespace
             bool hasOwnMenu;
         };
 
-        static Menu BuildApplicationMenu()
+        Menu BuildApplicationMenu()
         {
             constexpr auto primary = MenuShortcutModifiers::Primary;
             constexpr auto shift = MenuShortcutModifiers::Shift;
@@ -112,9 +115,13 @@ namespace
                 .AddCommand("reload", "Reload", MenuItemRole::Reload)
                 .AddCommand("dev-tools", RoleText("Open DevTools", MenuItemRole::OpenDevTools), MenuItemRole::OpenDevTools)
                 .AddSeparator()
-                .AddCommand("zoom-in", "Zoom In", MenuItemRole::ZoomIn)
-                .AddCommand("zoom-out", "Zoom Out", MenuItemRole::ZoomOut)
-                .AddCommand("reset-zoom", "Reset Zoom", MenuItemRole::ResetZoom)
+                .AddCommand("zoom-in", "Zoom In", MenuItemRole::ZoomIn, MenuShortcut{"=", primary})
+                .AddCommand("zoom-out", "Zoom Out", MenuItemRole::ZoomOut, MenuShortcut{"-", primary})
+                .AddCommand("reset-zoom", "Reset Zoom", MenuItemRole::ResetZoom, MenuShortcut{"0", primary})
+                .AddSeparator()
+                .AddCommand(std::string(SetZoom75Id), "Set Zoom 75%")
+                .AddCommand(std::string(SetZoom150Id), "Set Zoom 150%")
+                .AddItem(MenuItem::Command(std::string(ZoomEnabledId), "Zoom Enabled").SetChecked(zoomEnabled_))
                 .AddSeparator()
                 .AddCommand("toggle-fullscreen", "Toggle Full Screen", MenuItemRole::ToggleFullScreen)
                 .AddSeparator()
@@ -143,12 +150,14 @@ namespace
 
         static Menu BuildOwnMenu()
         {
+            constexpr auto primary = MenuShortcutModifiers::Primary;
+
             MenuItem section = MenuItem::Submenu("this-window", "This Window", MenuItemRole::WindowMenu);
             section
                 .AddCommand(std::string(OwnSayHelloId), "Say Hello (own menu)")
                 .AddSeparator()
                 .AddCommand("own-close", "Close Window", MenuItemRole::CloseWindow)
-                .AddCommand("own-reset-zoom", "Reset Zoom", MenuItemRole::ResetZoom);
+                .AddCommand("own-reset-zoom", "Reset Zoom", MenuItemRole::ResetZoom, MenuShortcut{"0", primary});
 
             return Menu().AddSubmenu(std::move(section));
         }
@@ -170,6 +179,13 @@ namespace
                     [this, &window](const WebMessageReceivedEventArgs& args)
                     {
                         HandleWebMessage(window, args.message);
+                    })
+                .RegisterZoomChangedHandler(
+                    [this, &window](const ZoomChangedEventArgs& args)
+                    {
+                        zoom_ = args.zoom;
+                        BroadcastLog("ZoomChanged: " + std::to_string(args.zoom) + "% on '" + window.Title() + "'.");
+                        BroadcastState();
                     });
 
             if (!isMain)
@@ -234,6 +250,12 @@ namespace
                 BroadcastLog("Say hello!");
             else if (args.itemId == DemoInfoId)
                 BroadcastLog("Application menus are shared by every window without its own menu; a window menu overrides it.");
+            else if (args.itemId == SetZoom75Id)
+                SetZoomOnWindow(args.window, 75);
+            else if (args.itemId == SetZoom150Id)
+                SetZoomOnWindow(args.window, 150);
+            else if (args.itemId == ZoomEnabledId)
+                ToggleZoomEnabled();
             else if (args.itemId == OwnSayHelloId)
                 BroadcastLog("Say hello from a window-specific menu.");
             else
@@ -315,6 +337,33 @@ namespace
             BroadcastLog("Say hello text changed to '" + helloText_ + "'.");
         }
 
+        void SetZoomOnWindow(Window* sourceWindow, int zoom)
+        {
+            Window* target = sourceWindow ? sourceWindow : &mainWindow_;
+            if (target->IsClosed())
+                return;
+
+            target->SetZoom(zoom);
+            BroadcastLog("Requested zoom " + std::to_string(zoom) + "% on '" + target->Title() + "'.");
+        }
+
+        void ToggleZoomEnabled()
+        {
+            zoomEnabled_ = !zoomEnabled_;
+            SetMenuChecked(ZoomEnabledId, zoomEnabled_);
+            BroadcastState();
+            BroadcastLog(zoomEnabled_ ? "User zoom enabled." : "User zoom disabled.");
+
+            if (!mainWindow_.IsClosed())
+                mainWindow_.SetZoomEnabled(zoomEnabled_);
+
+            for (auto& child : children_)
+            {
+                if (!child->window.IsClosed())
+                    child->window.SetZoomEnabled(zoomEnabled_);
+            }
+        }
+
         void UpdateMenuState()
         {
             SetMenuEnabled(CloseChildId, ActiveChildCount() > 0);
@@ -377,6 +426,8 @@ namespace
                 { "detailsVisible", detailsVisible_ },
                 { "helloEnabled", helloEnabled_ },
                 { "helloText", helloText_ },
+                { "zoom", zoom_ },
+                { "zoomEnabled", zoomEnabled_ },
                 { "closeChildEnabled", activeChildren > 0 },
                 { "windowCount", activeChildren + 1 },
                 { "childCount", activeChildren }
@@ -453,6 +504,8 @@ namespace
         int nextWindowId_ = 2;
         bool detailsVisible_ = true;
         bool helloEnabled_ = true;
+        bool zoomEnabled_ = true;
+        int zoom_ = 100;
         std::string helloText_ = "Say hello";
     };
 }
