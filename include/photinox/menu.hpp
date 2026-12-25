@@ -53,6 +53,8 @@ namespace photinox
         ZoomOut = 20,
         ResetZoom = 21,
         MaximizeWindow = 22,
+        GoBack = 23,
+        GoForward = 24,
 
         AppMenu = 100,
         WindowMenu = 101,

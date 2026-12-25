@@ -288,7 +288,7 @@ namespace
     <button id="push">pushState /spa/one</button>
     <button id="replace">replaceState /spa/two</button>
 </div>
-<p class="hint">Click page links to build history, then use the on-page GoBack/GoForward buttons or the mouse Back/Forward buttons. Watch the console window or navigation-history-smoke.log for DOM events and CurrentUrl/CanGoBack/CanGoForward changes.</p>
+<p class="hint">Click page links to build history, then use the on-page GoBack/GoForward buttons, the mouse Back/Forward buttons, or the Navigate menu (Back, Forward, Reload). Watch the console window or navigation-history-smoke.log for DOM events and CurrentUrl/CanGoBack/CanGoForward changes.</p>
 <script>
     const page = ')" << page << R"(';
     const send = (type, extra) => {
@@ -725,6 +725,20 @@ namespace
                 std::this_thread::sleep_for(std::chrono::milliseconds(10));
         }
     }
+
+    Menu BuildMenu()
+    {
+        constexpr MenuShortcutModifiers primary = MenuShortcutModifiers::Primary;
+
+        MenuItem navigate = MenuItem::Submenu("navigate", "Navigate");
+        navigate
+            .AddCommand("go-back", "Back", MenuItemRole::GoBack, MenuShortcut{"[", primary})
+            .AddCommand("go-forward", "Forward", MenuItemRole::GoForward, MenuShortcut{"]", primary})
+            .AddSeparator()
+            .AddCommand("reload", "Reload", MenuItemRole::Reload);
+
+        return Menu().AddSubmenu(std::move(navigate));
+    }
 }
 
 int main()
@@ -746,6 +760,7 @@ int main()
             .SetTitle("PhotinoX navigation history smoke")
             .SetSize(960, 640)
             .Center()
+            .SetMenu(BuildMenu())
             .Load(page1Url)
             .RegisterWebMessageReceivedHandler([&window](const WebMessageReceivedEventArgs& args)
             {
@@ -753,7 +768,7 @@ int main()
             });
 
         Log("Started: " + page1Url);
-        Log("Click links to build history, then use the on-page GoBack/GoForward buttons or the mouse Back/Forward buttons.");
+        Log("Click links to build history, then use the on-page GoBack/GoForward buttons, the mouse Back/Forward buttons, or the Navigate menu (Back, Forward, Reload).");
         Log("Log file: " + logPath.string());
 
         Check("before init: CanGoBack false", !window.CanGoBack());
