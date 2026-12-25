@@ -209,6 +209,8 @@ namespace photinox
 
         Window& ClearBrowserAutoFill();
 
+        // Sends a string message to JavaScript, delivered to window.external.receiveMessage as a string.
+        // The web message channel supports string payloads only; serialize structured data yourself.
         Window& SendWebMessage(std::string_view message);
 
         [[nodiscard]] int WebViewAttachErrorCode() const;
@@ -380,6 +382,10 @@ namespace photinox
         Window& RegisterZoomChangedHandler(ZoomChangedHandler handler);
         [[nodiscard]] EventToken SubscribeZoomChangedHandler(ZoomChangedHandler handler);
         bool UnsubscribeZoomChangedHandler(EventToken token);
+
+        Window& RegisterContentLoadFailedHandler(ContentLoadFailedHandler handler);
+        [[nodiscard]] EventToken SubscribeContentLoadFailedHandler(ContentLoadFailedHandler handler);
+        bool UnsubscribeContentLoadFailedHandler(EventToken token);
 
         // Custom schemes
 

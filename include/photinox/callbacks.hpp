@@ -42,6 +42,7 @@ namespace photinox
     using ContentLoadedHandler = std::function<void(const ContentLoadedEventArgs& args)>;
     using WebViewAttachFailedHandler = std::function<void(const WebViewAttachFailedEventArgs& args)>;
     using ZoomChangedHandler = std::function<void(const ZoomChangedEventArgs& args)>;
+    using ContentLoadFailedHandler = std::function<void(const ContentLoadFailedEventArgs& args)>;
 
     using CustomSchemeHandler = std::function<CustomSchemeResponse(std::string_view scheme, std::string_view url)>;
 }

@@ -348,6 +348,7 @@ namespace photinox
         using ContentLoadedHandlerList = eventpp::CallbackList<void(const ContentLoadedEventArgs&)>;
         using WebViewAttachFailedHandlerList = eventpp::CallbackList<void(const WebViewAttachFailedEventArgs&)>;
         using ZoomChangedHandlerList = eventpp::CallbackList<void(const ZoomChangedEventArgs&)>;
+        using ContentLoadFailedHandlerList = eventpp::CallbackList<void(const ContentLoadFailedEventArgs&)>;
 
         WindowHandlerList creatingHandlers;
         WindowHandlerList createdHandlers;
@@ -371,6 +372,7 @@ namespace photinox
         ContentLoadedHandlerList initialContentLoadedHandlers;
         WebViewAttachFailedHandlerList webViewAttachFailedHandlers;
         ZoomChangedHandlerList zoomChangedHandlers;
+        ContentLoadFailedHandlerList contentLoadFailedHandlers;
 
         EventSubscriptionRegistry eventSubscriptions;
 
@@ -396,6 +398,7 @@ namespace photinox
         std::unordered_map<std::uint64_t, ContentLoadedHandlerList::Handle> initialContentLoadedHandlerSubscriptions;
         std::unordered_map<std::uint64_t, WebViewAttachFailedHandlerList::Handle> webViewAttachFailedHandlerSubscriptions;
         std::unordered_map<std::uint64_t, ZoomChangedHandlerList::Handle> zoomChangedHandlerSubscriptions;
+        std::unordered_map<std::uint64_t, ContentLoadFailedHandlerList::Handle> contentLoadFailedHandlerSubscriptions;
 
         bool isCreating = false;
         // Set while the native window is being constructed: a menu assigned in that window, including
@@ -466,6 +469,7 @@ namespace photinox
             params.callbacks.contentLoadedHandler = ContentLoadedCallback;
             params.callbacks.webViewAttachFailedHandler = WebViewAttachFailedCallback;
             params.callbacks.zoomChangedHandler = ZoomChangedCallback;
+            params.callbacks.contentLoadFailedHandler = ContentLoadFailedCallback;
 
             params.callbacks.callbackState = window;
 
@@ -1125,6 +1129,26 @@ namespace photinox
                 };
 
                 impl.zoomChangedHandlers(args);
+            });
+        }
+
+        static void ContentLoadFailedCallback(native::Utf8String uri, native::Utf8String errorDomain, std::int64_t errorCode,
+            native::Utf8String errorMessage, void* state) noexcept
+        {
+            auto& window = *static_cast<Window*>(state);
+            auto& impl = *window.impl_;
+
+            InvokeEvent(impl.application, [&impl, uri, errorDomain, errorCode, errorMessage]
+            {
+                const ContentLoadFailedEventArgs args
+                {
+                    .uri = uri ? uri : "",
+                    .errorDomain = errorDomain ? errorDomain : "",
+                    .errorCode = errorCode,
+                    .errorMessage = errorMessage ? errorMessage : ""
+                };
+
+                impl.contentLoadFailedHandlers(args);
             });
         }
 
@@ -3754,6 +3778,26 @@ namespace photinox
     bool Window::UnsubscribeZoomChangedHandler(EventToken token)
     {
         return impl_->eventSubscriptions.Unsubscribe(impl_->zoomChangedHandlers, impl_->zoomChangedHandlerSubscriptions, token);
+    }
+
+    // ContentLoadFailed Handlers
+
+    Window& Window::RegisterContentLoadFailedHandler(ContentLoadFailedHandler handler)
+    {
+        impl_->ThrowIfClosed("RegisterContentLoadFailedHandler");
+        RegisterEventHandler(impl_->contentLoadFailedHandlers, std::move(handler));
+        return *this;
+    }
+
+    EventToken Window::SubscribeContentLoadFailedHandler(ContentLoadFailedHandler handler)
+    {
+        impl_->ThrowIfClosed("SubscribeContentLoadFailedHandler");
+        return impl_->eventSubscriptions.Subscribe(impl_->contentLoadFailedHandlers, impl_->contentLoadFailedHandlerSubscriptions, std::move(handler));
+    }
+
+    bool Window::UnsubscribeContentLoadFailedHandler(EventToken token)
+    {
+        return impl_->eventSubscriptions.Unsubscribe(impl_->contentLoadFailedHandlers, impl_->contentLoadFailedHandlerSubscriptions, token);
     }
 
     // Custom schemes

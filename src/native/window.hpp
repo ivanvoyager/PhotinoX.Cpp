@@ -5,6 +5,7 @@
 #include <photinox/geometry.hpp>
 
 #include <cstddef>
+#include <cstdint>
 #include <type_traits>
 
 namespace photinox::native
@@ -33,6 +34,9 @@ namespace photinox::native
     using ContentLoadedCallback = void (*)(Utf8String uri, void* state);
     using WebViewAttachFailedCallback = void (*)(int errorCode, void* state);
     using ZoomChangedCallback = void (*)(int zoom, void* state);
+    // A navigation failed to load (cancelled navigations are not reported). All strings are UTF-8
+    // and valid only during the callback; uri and errorMessage may be nullptr. Added in ABI 12.
+    using ContentLoadFailedCallback = void (*)(Utf8String uri, Utf8String errorDomain, std::int64_t errorCode, Utf8String errorMessage, void* state);
 
     struct WindowInitCallbacks
     {
@@ -56,13 +60,14 @@ namespace photinox::native
         ContentLoadedCallback contentLoadedHandler;
         WebViewAttachFailedCallback webViewAttachFailedHandler;
         ZoomChangedCallback zoomChangedHandler;
+        ContentLoadFailedCallback contentLoadFailedHandler;
 
         // Passed to every handler above as its last argument.
         void* callbackState;
     };
 
     static_assert(std::is_standard_layout_v<WindowInitCallbacks>);
-    static_assert(sizeof(WindowInitCallbacks) == 168);
+    static_assert(sizeof(WindowInitCallbacks) == 176);
 
     struct WindowInitOptions
     {
@@ -151,7 +156,7 @@ namespace photinox::native
 
     struct WindowInitParams
     {
-        static constexpr int NativeAbiVersion = 11;
+        static constexpr int NativeAbiVersion = 12;
 
         int size;
         int abiVersion;
@@ -168,10 +173,10 @@ namespace photinox::native
     static_assert(std::is_standard_layout_v<WindowInitParams>);
 
     static_assert(offsetof(WindowInitParams, callbacks) == 16);
-    static_assert(offsetof(WindowInitParams, window) == 184);
-    static_assert(offsetof(WindowInitParams, linuxChromeless) == 208);
-    static_assert(offsetof(WindowInitParams, geometry) == 228);
-    static_assert(offsetof(WindowInitParams, browser) == 272);
+    static_assert(offsetof(WindowInitParams, window) == 192);
+    static_assert(offsetof(WindowInitParams, linuxChromeless) == 216);
+    static_assert(offsetof(WindowInitParams, geometry) == 236);
+    static_assert(offsetof(WindowInitParams, browser) == 280);
 
-    static_assert(sizeof(WindowInitParams) == 464);
+    static_assert(sizeof(WindowInitParams) == 472);
 }

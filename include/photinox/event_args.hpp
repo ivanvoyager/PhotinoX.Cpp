@@ -5,6 +5,7 @@
 
 #include <any>
 #include <cstddef>
+#include <cstdint>
 #include <span>
 #include <string>
 #include <vector>
@@ -79,6 +80,12 @@ namespace photinox
         Point location;
     };
 
+    struct ZoomChangedEventArgs
+    {
+        // Current browser zoom in percent (25..500), rounded like Window::Zoom().
+        int zoom;
+    };
+
     struct StateChangedEventArgs
     {
         WindowState oldState;
@@ -87,7 +94,12 @@ namespace photinox
 
     struct WebMessageReceivedEventArgs
     {
+        // String payload sent from JavaScript. The web message channel supports string payloads only:
+        // non-string JavaScript values are not delivered on any platform.
         std::string message;
+        // URI associated with the received web message. On Windows and macOS this is the URL of the
+        // sending document or frame; on Linux it is the current top-level WebView URL and may not
+        // identify the message sender.
         std::string uri;
     };
 
@@ -112,15 +124,22 @@ namespace photinox
         std::string uri;
     };
 
+    struct ContentLoadFailedEventArgs
+    {
+        // The URI associated with the failed navigation, typically the final URI after redirects, when available.
+        std::string uri;
+        // Backend error domain, for example "CoreWebView2.WebErrorStatus" on Windows, an NSError domain on macOS,
+        // or a GLib GError domain on Linux. Only meaningful together with errorCode.
+        std::string errorDomain;
+        // Backend-specific error code within errorDomain. Treat it as opaque unless the domain is known.
+        std::int64_t errorCode = 0;
+        // Error message reported by the backend when it provides one; empty otherwise. Not localized by PhotinoX.
+        std::string errorMessage;
+    };
+
     struct WebViewAttachFailedEventArgs
     {
         int errorCode;
-    };
-
-    struct ZoomChangedEventArgs
-    {
-        // Current browser zoom in percent (25..500), rounded like Window::Zoom().
-        int zoom;
     };
 
     struct MenuItemInvokedEventArgs
