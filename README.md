@@ -140,7 +140,7 @@ Callback exceptions from queued synchronous calls are rethrown on the calling th
 
 `RegisterContentLoadFailedHandler(...)` reports top-level navigations that failed and left the WebView without the requested document; cancelled and superseded navigations are not reported and internal error pages on Windows and Linux raise neither `ContentLoading` nor `ContentLoaded`. `ContentLoadFailedEventArgs` carries `uri`, `errorDomain`, `errorCode` (`std::int64_t`) and `errorMessage` (empty when the backend provides none); the domain and code are backend-specific and only meaningful together. A failed attempt never raises `ContentLoaded`, so one attempt reports either `ContentLoaded` or `ContentLoadFailed`.
 
-`CanGoBack()`, `CanGoForward()`, `GoBack()`, `GoForward()` and `CurrentUrl()` expose the WebView's navigation history and current URL; mouse Back/Forward side buttons navigate the same history on Windows, macOS and Linux. Lifecycle and synchronization details are described in [ARCHITECTURE.md](https://github.com/ivanvoyager/PhotinoX.Cpp/blob/main/ARCHITECTURE.md#navigation-custom-schemes-and-dialogs).
+`CanGoBack()`, `CanGoForward()`, `GoBack()`, `GoForward()` and `CurrentUrl()` expose the WebView's navigation history and current URL; `CanReload()` and `Reload()` expose reloading the current document under the same platform rules as the native `CanReloadWebView()`/`ReloadWebView()` (no-op when `CanReload()` is false); mouse Back/Forward side buttons navigate the same history on Windows, macOS and Linux. Lifecycle and synchronization details are described in [ARCHITECTURE.md](https://github.com/ivanvoyager/PhotinoX.Cpp/blob/main/ARCHITECTURE.md#navigation-custom-schemes-and-dialogs).
 
 ```cpp
 Window window(application);

@@ -196,8 +196,10 @@ namespace photinox::native
             windowNavigateToUrl_ = LoadExport<decltype(windowNavigateToUrl_)>("Photino_NavigateToUrl");
             windowCanGoBack_ = LoadExport<decltype(windowCanGoBack_)>("Photino_CanGoBack");
             windowCanGoForward_ = LoadExport<decltype(windowCanGoForward_)>("Photino_CanGoForward");
+            windowCanReload_ = LoadExport<decltype(windowCanReload_)>("Photino_CanReload");
             windowGoBack_ = LoadExport<decltype(windowGoBack_)>("Photino_GoBack");
             windowGoForward_ = LoadExport<decltype(windowGoForward_)>("Photino_GoForward");
+            windowReload_ = LoadExport<decltype(windowReload_)>("Photino_Reload");
             windowGetCurrentUrl_ = LoadExport<decltype(windowGetCurrentUrl_)>("Photino_GetCurrentUrl");
             windowSendWebMessage_ = LoadExport<decltype(windowSendWebMessage_)>("Photino_SendWebMessage");
             windowAddCustomSchemeName_ = LoadExport<decltype(windowAddCustomSchemeName_)>("Photino_AddCustomSchemeName");
@@ -706,6 +708,11 @@ namespace photinox::native
         return windowCanGoForward_(instance);
     }
 
+    bool Library::WindowCanReload(void* instance) const noexcept
+    {
+        return windowCanReload_(instance);
+    }
+
     void Library::WindowGoBack(void* instance) const noexcept
     {
         windowGoBack_(instance);
@@ -714,6 +721,11 @@ namespace photinox::native
     void Library::WindowGoForward(void* instance) const noexcept
     {
         windowGoForward_(instance);
+    }
+
+    void Library::WindowReload(void* instance) const noexcept
+    {
+        windowReload_(instance);
     }
 
     std::string Library::WindowGetCurrentUrl(void* instance) const

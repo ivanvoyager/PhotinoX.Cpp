@@ -132,8 +132,10 @@ namespace photinox::native
         void WindowNavigateToUrl(void* instance, Utf8String url) const noexcept;
         [[nodiscard]] bool WindowCanGoBack(void* instance) const noexcept;
         [[nodiscard]] bool WindowCanGoForward(void* instance) const noexcept;
+        [[nodiscard]] bool WindowCanReload(void* instance) const noexcept;
         void WindowGoBack(void* instance) const noexcept;
         void WindowGoForward(void* instance) const noexcept;
+        void WindowReload(void* instance) const noexcept;
         [[nodiscard]] std::string WindowGetCurrentUrl(void* instance) const;
         void WindowSendWebMessage(void* instance, Utf8String message) const noexcept;
         [[nodiscard]] bool WindowAddCustomSchemeName(void* instance, Utf8String scheme) const noexcept;
@@ -318,8 +320,10 @@ namespace photinox::native
         void (*windowNavigateToUrl_)(void*, Utf8String) = nullptr;
         bool (*windowCanGoBack_)(void*) = nullptr;
         bool (*windowCanGoForward_)(void*) = nullptr;
+        bool (*windowCanReload_)(void*) = nullptr;
         void (*windowGoBack_)(void*) = nullptr;
         void (*windowGoForward_)(void*) = nullptr;
+        void (*windowReload_)(void*) = nullptr;
         char* (*windowGetCurrentUrl_)(void*) = nullptr;
         void (*windowSendWebMessage_)(void*, Utf8String) = nullptr;
         bool (*windowAddCustomSchemeName_)(void*, Utf8String) = nullptr;

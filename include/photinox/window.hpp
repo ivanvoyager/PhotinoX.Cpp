@@ -142,8 +142,10 @@ namespace photinox
 
         [[nodiscard]] bool CanGoBack() const;
         [[nodiscard]] bool CanGoForward() const;
+        [[nodiscard]] bool CanReload() const;
         void GoBack();
         void GoForward();
+        void Reload();
 
         [[nodiscard]] std::string CurrentUrl() const;
 

@@ -2110,6 +2110,30 @@ namespace photinox
         });
     }
 
+    bool Window::CanReload() const
+    {
+        if (!impl_->nativeInstance)
+            return false;
+
+        return GetDispatcher().Invoke([this]
+        {
+            return impl_->NativeLibrary().WindowCanReload(impl_->nativeInstance);
+        });
+    }
+
+    void Window::Reload()
+    {
+        impl_->ThrowIfClosed("Reload");
+
+        if (!impl_->nativeInstance)
+            return;
+
+        GetDispatcher().Invoke([this]
+        {
+            impl_->NativeLibrary().WindowReload(impl_->nativeInstance);
+        });
+    }
+
     std::string Window::CurrentUrl() const
     {
         if (!impl_->nativeInstance)
