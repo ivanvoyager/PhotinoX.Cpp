@@ -923,7 +923,7 @@ namespace photinox
             auto& window = *static_cast<Window*>(state);
             auto& impl = *window.impl_;
 
-            if (!message || !*message)
+            if (!message)
             {
                 assert(false);
                 return;

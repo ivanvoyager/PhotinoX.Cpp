@@ -95,7 +95,7 @@ namespace photinox
     struct WebMessageReceivedEventArgs
     {
         // String payload sent from JavaScript. The web message channel supports string payloads only:
-        // non-string JavaScript values are not delivered on any platform.
+        // non-string JavaScript values are not delivered on any platform. An empty string is valid.
         std::string message;
         // URI associated with the received web message. On Windows and macOS this is the URL of the
         // sending document or frame; on Linux it is the current top-level WebView URL and may not
