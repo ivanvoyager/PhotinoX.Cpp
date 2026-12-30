@@ -23,7 +23,13 @@ FetchContent_Declare(
     GIT_TAG 1224dd6c9bd4577d686ac42334fc545997f5ece1
 )
 
-FetchContent_MakeAvailable(eventpp)
+FetchContent_Declare(
+    nlohmann_json
+    GIT_REPOSITORY https://github.com/nlohmann/json.git
+    GIT_TAG e6074a6306c77dae93d00bd6c4ec07d6aae54309
+)
+
+FetchContent_MakeAvailable(eventpp nlohmann_json)
 
 add_library(PhotinoX.Cpp STATIC)
 
@@ -40,6 +46,7 @@ target_sources(
         src/menu.cpp
         src/menu.internal.cpp
         src/platform_paths.cpp
+        src/script_exception.cpp
         src/window.cpp
         src/window_collection.cpp
     PUBLIC
@@ -58,6 +65,7 @@ target_sources(
             include/photinox/photinox.hpp
             include/photinox/platform.hpp
             include/photinox/runtime_info.hpp
+            include/photinox/script_exception.hpp
             include/photinox/window.hpp
             include/photinox/window_collection.hpp
 )
@@ -66,7 +74,6 @@ target_include_directories(
     PhotinoX.Cpp
     PRIVATE
         src
-        "${eventpp_SOURCE_DIR}/include"
 )
 
 target_compile_features(
@@ -88,6 +95,13 @@ if(CMAKE_DL_LIBS)
             ${CMAKE_DL_LIBS}
     )
 endif()
+
+target_link_libraries(
+    PhotinoX.Cpp
+    PRIVATE
+        eventpp::eventpp
+        nlohmann_json::nlohmann_json
+)
 
 if(WIN32)
     target_link_libraries(
@@ -128,6 +142,8 @@ if(PHOTINOX_BUILD_SAMPLES)
     add_subdirectory(samples/ContentLoadSmoke)
     add_subdirectory(samples/CustomSchemes)
     add_subdirectory(samples/DialogsDemo)
+    add_subdirectory(samples/ExecuteScriptDemo)
+    add_subdirectory(samples/ExecuteScriptSmoke)
     add_subdirectory(samples/HelloWorld)
     add_subdirectory(samples/MenuDemo)
     add_subdirectory(samples/NavigationHistorySmoke)

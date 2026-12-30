@@ -1,5 +1,6 @@
 #pragma once
 
+#include <photinox/dialogs.hpp>
 #include <photinox/geometry.hpp>
 
 #include "application.hpp"
@@ -7,6 +8,7 @@
 #include "menu.hpp"
 #include "notification.hpp"
 #include "runtime_info.hpp"
+#include "script.hpp"
 #include "window.hpp"
 
 #include <string>
@@ -138,6 +140,7 @@ namespace photinox::native
         void WindowReload(void* instance) const noexcept;
         [[nodiscard]] std::string WindowGetCurrentUrl(void* instance) const;
         void WindowSendWebMessage(void* instance, Utf8String message) const noexcept;
+        [[nodiscard]] ScriptStatus WindowExecuteScript(void* instance, Utf8String script, ScriptCompletedCallback onCompleted, void* state) const noexcept;
         [[nodiscard]] bool WindowAddCustomSchemeName(void* instance, Utf8String scheme) const noexcept;
 
         [[nodiscard]] bool WindowGetContextMenuEnabled(void* instance) const noexcept;
@@ -326,6 +329,7 @@ namespace photinox::native
         void (*windowReload_)(void*) = nullptr;
         char* (*windowGetCurrentUrl_)(void*) = nullptr;
         void (*windowSendWebMessage_)(void*, Utf8String) = nullptr;
+        int (*windowExecuteScript_)(void*, Utf8String, ScriptCompletedCallback, void*) = nullptr;
         bool (*windowAddCustomSchemeName_)(void*, Utf8String) = nullptr;
 
         void (*windowGetContextMenuEnabled_)(void*, bool*) = nullptr;

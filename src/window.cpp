@@ -5,11 +5,13 @@
 #include <photinox/platform.hpp>
 
 #include "native/library.hpp"
+#include "native/script.hpp"
 #include "native/window.hpp"
 
 #include "event_subscription.internal.hpp"
 #include "menu.internal.hpp"
 #include "platform_paths.internal.hpp"
+#include "script_exception.internal.hpp"
 
 #include <eventpp/callbacklist.h>
 
@@ -19,8 +21,11 @@
 #include <cstdint>
 #include <cstring>
 #include <deque>
+#include <exception>
 #include <filesystem>
+#include <future>
 #include <limits>
+#include <memory>
 #include <optional>
 #include <ranges>
 #include <stdexcept>
@@ -257,6 +262,116 @@ namespace photinox
                 result.push_back(value.c_str());
 
             return result;
+        }
+
+        constexpr std::string_view ScriptClosedMessage =
+            "The script operation could not complete because the window was closed.";
+        constexpr std::string_view ScriptNotAvailableMessage =
+            "The script operation cannot run because the web view or engine call is not available right now.";
+        constexpr std::string_view ScriptNotSupportedWindowsMessage =
+            "The installed WebView2 Runtime does not provide ICoreWebView2_21 (ExecuteScriptWithResult).";
+        constexpr std::string_view ScriptNotSupportedMessage =
+            "The script operation is not supported by the web engine.";
+        constexpr std::string_view ScriptInvalidArgumentMessage =
+            "The script operation was rejected by the native layer.";
+        constexpr std::string_view ScriptWrongThreadMessage =
+            "The script operation must be called on the UI thread.";
+
+        // Per-call state of one ExecuteScriptAsync operation. The creator owns it until
+        // Photino_ExecuteScript accepts the operation (returns Ok); after that the native terminal
+        // callback owns it and deletes it before returning. An immediate rejection never invokes
+        // the callback, so the starting side keeps ownership and deletes it itself.
+        struct ScriptOperationContext final
+        {
+            std::promise<std::string> promise;
+        };
+
+        void ResolveScriptOperation(ScriptOperationContext& context,
+            native::ScriptStatus status,
+            native::Utf8String resultJson,
+            native::Utf8String exceptionJson,
+            const bool immediate) noexcept
+        {
+            try
+            {
+                switch (status)
+                {
+                    case native::ScriptStatus::Ok:
+                        // Native guarantees JSON text for Ok ("null" for null/undefined/cycles).
+                        context.promise.set_value(resultJson ? std::string(resultJson) : std::string("null"));
+                        break;
+                    case native::ScriptStatus::JavaScriptException:
+                        context.promise.set_exception(std::make_exception_ptr(detail::CreateScriptException(
+                            exceptionJson ? std::string_view(exceptionJson) : std::string_view{})));
+                        break;
+                    case native::ScriptStatus::Closed:
+                        context.promise.set_exception(std::make_exception_ptr(std::logic_error(std::string(ScriptClosedMessage))));
+                        break;
+                    case native::ScriptStatus::NotSupported:
+                    {
+                        // An immediate rejection has no diagnostic payload; the callback path carries
+                        // the engine diagnostic (or falls back to the generic message when it is
+                        // missing or unreadable).
+                        const std::string message = detail::ReadScriptDiagnosticMessage(
+                            exceptionJson ? std::string_view(exceptionJson) : std::string_view{},
+                            immediate && Platform::IsWindows ? ScriptNotSupportedWindowsMessage : ScriptNotSupportedMessage);
+                        context.promise.set_exception(std::make_exception_ptr(std::runtime_error(message)));
+                        break;
+                    }
+                    case native::ScriptStatus::NotAvailable:
+                        context.promise.set_exception(std::make_exception_ptr(std::runtime_error(std::string(ScriptNotAvailableMessage))));
+                        break;
+                    case native::ScriptStatus::InvalidArgument:
+                        context.promise.set_exception(std::make_exception_ptr(std::invalid_argument(std::string(ScriptInvalidArgumentMessage))));
+                        break;
+                    case native::ScriptStatus::WrongThread:
+                        context.promise.set_exception(std::make_exception_ptr(std::runtime_error(std::string(ScriptWrongThreadMessage))));
+                        break;
+                    default:
+                        context.promise.set_exception(std::make_exception_ptr(std::runtime_error(
+                            "Unknown script status: " + std::to_string(static_cast<int>(status)) + ".")));
+                        break;
+                }
+            }
+            catch (...)
+            {
+                // A duplicate completion must not escape the C ABI callback. If the value
+                // construction failed before the promise was satisfied, report the failure instead
+                // of leaving the future pending.
+                try
+                {
+                    context.promise.set_exception(std::current_exception());
+                }
+                catch (...)
+                {
+                }
+            }
+        }
+
+        // Releases a context that native will never pass to the terminal callback and faults its
+        // future with the mapped status.
+        void FailScriptOperation(ScriptOperationContext* context,
+            native::ScriptStatus status,
+            native::Utf8String exceptionJson = nullptr) noexcept
+        {
+            std::unique_ptr<ScriptOperationContext> owned(context);
+            ResolveScriptOperation(*owned, status, nullptr, exceptionJson, true);
+        }
+
+        // Native terminal callback: resolves the promise and frees the per-call state. After this
+        // callback returns native never touches state again.
+        void OnScriptCompleted(native::ScriptStatus status,
+            native::Utf8String resultJson,
+            native::Utf8String exceptionJson,
+            void* state) noexcept
+        {
+            assert(state);
+
+            if (!state)
+                return;
+
+            std::unique_ptr<ScriptOperationContext> context(static_cast<ScriptOperationContext*>(state));
+            ResolveScriptOperation(*context, status, resultJson, exceptionJson, false);
         }
 
     } // namespace
@@ -2837,6 +2952,75 @@ namespace photinox
         });
 
         return *this;
+    }
+
+    // ExecuteScriptAsync
+
+    std::future<std::string> Window::ExecuteScriptAsync(std::string_view script)
+    {
+        impl_->ThrowIfClosedOrNotInitialized("ExecuteScriptAsync");
+
+        // The script is copied before dispatch: string_view does not extend the caller's
+        // lifetime across the queued UI-thread call.
+        auto context = std::make_unique<ScriptOperationContext>();
+        std::future<std::string> future = context->promise.get_future();
+
+        // Invoke() is synchronous: it runs the start inline on the dispatcher thread or blocks
+        // until the queued start has run (or scheduling failed), so the Window stays alive for
+        // the whole lifetime of the start callback. The terminal callback only uses the context,
+        // never the Window.
+        try
+        {
+            GetDispatcher().Invoke([this, script = std::string(script), state = context.get()]() noexcept
+            {
+                // The native instance is read on the UI thread at the moment of the call: a
+                // window that closed while the work was queued has already cleared it, and
+                // calling the destroyed native window would be a use-after-free.
+                if (impl_->isClosed || !impl_->nativeInstance)
+                {
+                    FailScriptOperation(state, native::ScriptStatus::Closed);
+                    return;
+                }
+
+                // The context is handed to native exactly once. When the call is accepted, the
+                // terminal callback owns it and may already have run synchronously inside the
+                // native call; this start must not touch state after an Ok result.
+                const native::ScriptStatus status = impl_->NativeLibrary().WindowExecuteScript(
+                    impl_->nativeInstance, script.c_str(), OnScriptCompleted, state);
+
+                if (status == native::ScriptStatus::Ok)
+                    return;
+
+                // Immediate rejection: native invoked no callback and will never touch state.
+                FailScriptOperation(state, status);
+            });
+        }
+        catch (...)
+        {
+            // The dispatcher refused to schedule the start (for example before Run, while
+            // shutting down, or after the window closed between the initial check and the
+            // dispatch). The native call was never made, so the operation still owns its context
+            // and faults the future instead of leaving it pending. Report a window that closed in
+            // between as the close rather than as the scheduling failure.
+            try
+            {
+                if (impl_->isClosed)
+                    context->promise.set_exception(std::make_exception_ptr(std::logic_error(std::string(ScriptClosedMessage))));
+                else
+                    context->promise.set_exception(std::current_exception());
+            }
+            catch (...)
+            {
+            }
+
+            return future;
+        }
+
+        // The dispatched start either handed the context to native - which owns it until the
+        // terminal callback, possibly already invoked synchronously - or released it after an
+        // immediate failure. The caller must not touch it after this point.
+        (void)context.release();
+        return future;
     }
 
     // WebViewAttachErrorCode

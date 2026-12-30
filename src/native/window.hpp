@@ -1,6 +1,7 @@
 #pragma once
 
-#include <photinox/dialogs.hpp>
+#include "strings.hpp"
+
 #include <photinox/enums.hpp>
 #include <photinox/geometry.hpp>
 
@@ -10,8 +11,6 @@
 
 namespace photinox::native
 {
-    using Utf8String = const char*;
-
     using GetAllMonitorsCallback = bool (*)(const Monitor* monitor, void* state);
 
     using CreatedCallback = void (*)(void* instance, bool registered, void* state);
@@ -156,7 +155,7 @@ namespace photinox::native
 
     struct WindowInitParams
     {
-        static constexpr int NativeAbiVersion = 12;
+        static constexpr int NativeAbiVersion = 13;
 
         int size;
         int abiVersion;

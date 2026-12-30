@@ -11,5 +11,6 @@
 #include <photinox/menu.hpp>
 #include <photinox/platform.hpp>
 #include <photinox/runtime_info.hpp>
+#include <photinox/script_exception.hpp>
 #include <photinox/window.hpp>
 #include <photinox/window_collection.hpp>
