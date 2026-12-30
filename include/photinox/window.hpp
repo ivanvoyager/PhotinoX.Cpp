@@ -7,6 +7,7 @@
 #include <photinox/menu.hpp>
 
 #include <cstdint>
+#include <future>
 #include <memory>
 #include <span>
 #include <string>
@@ -214,6 +215,36 @@ namespace photinox
         // Sends a string message to JavaScript, delivered to window.external.receiveMessage as a string.
         // The web message channel supports string payloads only; serialize structured data yourself.
         Window& SendWebMessage(std::string_view message);
+
+        // Executes JavaScript in the web view and returns the engine's JSON result text.
+        //
+        // The call is marshalled to the dispatcher thread, so it may be called from any thread.
+        // The script is copied before the call is queued; std::string_view does not need to stay
+        // valid after the method returns. Parallel calls are accepted independently and may
+        // complete in a different order; execution ordering is determined by the underlying web
+        // engine. The script runs in the document the engine selects at execution time and
+        // promises are not awaited. The result is the engine's JSON text and is not deserialized:
+        // null and undefined are reported as "null", and a cyclic object is reported as "null" as
+        // well (WebView2 serializes a DOM node, a function or a promise as "{}", while WebKit and
+        // WebKitGTK fault the future with std::runtime_error).
+        //
+        // The returned future carries the JSON result text on success and faults with:
+        // - ScriptException when the script throws a JavaScript exception;
+        // - std::runtime_error when the engine cannot represent the result type (NotSupported),
+        //   the web view is not available right now (NotAvailable), or the native layer reports a
+        //   wrong-thread call;
+        // - std::invalid_argument when the native layer rejects the call as invalid;
+        // - std::logic_error when the window closes before the script completes.
+        //
+        // Calling the method before the window is initialized or after it has been closed throws
+        // std::logic_error synchronously. A dispatcher scheduling failure faults the future instead
+        // of leaving it pending. A call made before the content loaded is allowed and runs against
+        // the current document.
+        //
+        // Do not call get() or wait() on the dispatcher (UI) thread while the operation is
+        // pending: the completion is delivered on that same thread, so blocking it prevents
+        // completion.
+        [[nodiscard]] std::future<std::string> ExecuteScriptAsync(std::string_view script);
 
         [[nodiscard]] int WebViewAttachErrorCode() const;
 

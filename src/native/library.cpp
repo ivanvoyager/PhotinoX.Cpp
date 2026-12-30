@@ -202,6 +202,7 @@ namespace photinox::native
             windowReload_ = LoadExport<decltype(windowReload_)>("Photino_Reload");
             windowGetCurrentUrl_ = LoadExport<decltype(windowGetCurrentUrl_)>("Photino_GetCurrentUrl");
             windowSendWebMessage_ = LoadExport<decltype(windowSendWebMessage_)>("Photino_SendWebMessage");
+            windowExecuteScript_ = LoadExport<decltype(windowExecuteScript_)>("Photino_ExecuteScript");
             windowAddCustomSchemeName_ = LoadExport<decltype(windowAddCustomSchemeName_)>("Photino_AddCustomSchemeName");
 
             windowGetContextMenuEnabled_ = LoadExport<decltype(windowGetContextMenuEnabled_)>("Photino_GetContextMenuEnabled");
@@ -751,6 +752,12 @@ namespace photinox::native
     void Library::WindowSendWebMessage(void* instance, Utf8String message) const noexcept
     {
         windowSendWebMessage_(instance, message);
+    }
+
+    ScriptStatus Library::WindowExecuteScript(void* instance, Utf8String script,
+        ScriptCompletedCallback onCompleted, void* state) const noexcept
+    {
+        return static_cast<ScriptStatus>(windowExecuteScript_(instance, script, onCompleted, state));
     }
 
     bool Library::WindowAddCustomSchemeName(void* instance, Utf8String scheme) const noexcept
