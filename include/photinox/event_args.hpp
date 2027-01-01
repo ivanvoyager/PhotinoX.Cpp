@@ -97,9 +97,9 @@ namespace photinox
         // String payload sent from JavaScript. The web message channel supports string payloads only:
         // non-string JavaScript values are not delivered on any platform. An empty string is valid.
         std::string message;
-        // URI associated with the received web message. On Windows and macOS this is the URL of the
-        // sending document or frame; on Linux it is the current top-level WebView URL and may not
-        // identify the message sender.
+        // URL of the document or frame that sent the web message, as reported by the WebView engine
+        // on every platform. A frame without a URL of its own reports its frame-local value, such as
+        // about:blank or about:srcdoc. This is a document URL, not a validated security origin.
         std::string uri;
     };
 
