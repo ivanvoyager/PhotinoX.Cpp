@@ -6,6 +6,7 @@
 #include <any>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string>
 #include <vector>
@@ -101,6 +102,11 @@ namespace photinox
         // on every platform. A frame without a URL of its own reports its frame-local value, such as
         // about:blank or about:srcdoc. This is a document URL, not a validated security origin.
         std::string uri;
+        // Serialized security origin of the sending document reported by the WebView engine
+        // ("scheme://host[:port]" with the scheme's default port omitted), "null" for a confirmed
+        // opaque origin (sandboxed iframe, data: document), or std::nullopt when a trustworthy origin
+        // is not available (currently always on Windows). Never derived from uri.
+        std::optional<std::string> origin;
     };
 
     struct NavigationStartingEventArgs

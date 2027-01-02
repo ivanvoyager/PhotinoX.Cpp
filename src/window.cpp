@@ -1033,7 +1033,7 @@ namespace photinox
             });
         }
 
-        static void WebMessageReceivedCallback(native::Utf8String message, native::Utf8String uri, void* state) noexcept
+        static void WebMessageReceivedCallback(native::Utf8String message, native::Utf8String uri, native::Utf8String origin, void* state) noexcept
         {
             auto& window = *static_cast<Window*>(state);
             auto& impl = *window.impl_;
@@ -1044,12 +1044,14 @@ namespace photinox
                 return;
             }
 
-            InvokeEvent(impl.application, [&impl, message, uri]
+            InvokeEvent(impl.application, [&impl, message, uri, origin]
             {
                 const WebMessageReceivedEventArgs args
                 {
                     .message = message,
-                    .uri = uri ? uri : ""
+                    .uri = uri ? uri : "",
+                    // nullptr stays "unknown", the literal "null" stays a confirmed opaque origin.
+                    .origin = origin ? std::optional<std::string>(origin) : std::nullopt
                 };
 
                 impl.webMessageReceivedHandlers(args);

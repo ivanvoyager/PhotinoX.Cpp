@@ -25,7 +25,9 @@ namespace photinox::native
     using MinimizedCallback = void (*)(void* state);
     using FullScreenChangedCallback = void (*)(bool fullScreen, void* state);
     using StateChangedCallback = void (*)(WindowState oldState, WindowState newState, void* state);
-    using WebMessageReceivedCallback = void (*)(Utf8String message, Utf8String uri, void* state);
+    // origin is the sender's security origin: "scheme://host[:port]", "null" for a confirmed opaque
+    // origin, or nullptr when the engine cannot report one. Added in ABI 14.
+    using WebMessageReceivedCallback = void (*)(Utf8String message, Utf8String uri, Utf8String origin, void* state);
     using CustomSchemeCallback = void* (*)(Utf8String url, int* numBytes, Utf8String* contentType, void* state);
     using NavigationStartingCallback = bool (*)(Utf8String uri, void* state);
     using NewWindowRequestedCallback = bool (*)(Utf8String uri, void* state);
@@ -155,7 +157,7 @@ namespace photinox::native
 
     struct WindowInitParams
     {
-        static constexpr int NativeAbiVersion = 13;
+        static constexpr int NativeAbiVersion = 14;
 
         int size;
         int abiVersion;
